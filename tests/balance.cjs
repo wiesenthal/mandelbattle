@@ -1,6 +1,6 @@
 // Matched seeds, starting weapons and upgrade priorities. The second pilot
 // only changes course once a targeting ring stops tracking. The third adds
-// counters, charged attacks and Nova. This measures bots, not human win rates.
+// counters, charged attacks and class abilities. This measures bots, not human win rates.
 const fs=require('node:fs');
 const path=require('node:path');
 const src=['coast','tentacles','realms','battle'].map(id=>fs.readFileSync(path.join(__dirname,'../src',id+'.js'),'utf8'));
@@ -29,7 +29,7 @@ function run(seed,play){
       if(play==='technique'){
         const shot=b.bullets.find(s=>dist(s,p)<130&&Math.cos(towards(s,p)-Math.atan2(s.vy,s.vx))>.84);
         if(!b.mark&&!b.dashCD&&shot&&!b.reef.sweep(p,along(p,towards(p,shot),245),p.r+5))b.dash(towards(p,shot));
-        if(!b.novaCD&&(b.foes.length>=6||b.bullets.length>=12))b.nova();
+        if(!b.abilityCD&&(b.foes.length>=6||b.bullets.length>=12))b.activate();
         hold=!!f&&(f.elite||f===b.boss)&&f.open===0&&dist(f,p)<390&&b.focus<.63;
       }
       if(p.hp<=4&&b.potions)b.potion();

@@ -1,4 +1,4 @@
-// A keyboard-only collision, followed by a pointer finisher, dash and Nova.
+// A keyboard-only collision, followed by a pointer finisher, dash and class abilities.
 const {chromium,webkit}=require('playwright');
 const path=require('node:path');
 const fs=require('node:fs');
@@ -50,7 +50,7 @@ fs.mkdirSync(out,{recursive:true});
     await page.keyboard.down('s');await page.keyboard.press('Space');await page.waitForTimeout(175);
     await page.keyboard.up('s');await page.waitForTimeout(520);
     await page.keyboard.press('e');
-    await page.waitForTimeout(145);await shot('nova');
+    await page.waitForTimeout(145);await shot('ability');
     await page.waitForTimeout(1320);await log('end');
     assert.deepEqual(errors,[]);
     console.log('PASS real keyboard wall hit, rebound and upgrade');

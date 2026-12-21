@@ -17,7 +17,7 @@ const root=path.resolve(__dirname,'../..');
       const rate=24000;
       let clock=0;
       window.AudioContext=class extends OfflineAudioContext{
-        constructor(){super(2,rate*12,rate)}
+        constructor(){super(2,rate*20,rate)}
         get currentTime(){return clock}
         resume(){return Promise.resolve()}
       };
@@ -70,8 +70,17 @@ const root=path.resolve(__dirname,'../..');
         signal('fire',3);b.hit(king,11,0);
         if(i%4===0)signal('gem');
         if(i===3){king.wind=.01;b.think(king,.02)}
-        if(i===6){signal('strike',0);signal('charged');signal('nova');signal('break');signal('hurt');signal('lock')}
+        if(i===6){signal('strike',0);signal('charged');signal('release');signal('break');signal('hurt');signal('lock')}
         if(i===13)signal('equip');
+      }
+      for(let id=0;id<4;id++){
+        clock=10+id*2.5;
+        const run=new Battle(1264,790,id,signal,()=>.42);
+        run.foes=[];
+        if(id===0)run.bullets.push(along(run.player,0,70));
+        if(id===3)run.spawn('ram',along(run.player,0,230),0);
+        run.activate();
+        while(run.cast){clock+=.01;run.abilityStep(.01,0)}
       }
       const audio=await s.ctx.startRendering();
       const left=audio.getChannelData(0),right=audio.getChannelData(1);
@@ -95,13 +104,13 @@ const root=path.resolve(__dirname,'../..');
     assert.deepEqual(out.burstCounts,[2,3]);
     assert.ok(out.muteWorks);
     assert.equal(out.events.enemyCast,3);
-    for(const key of ['enemyRise','enemyHit','enemyDeath','enemyGuard','enemyBreak','enemyRoar','enemyRush','enemyAim','enemyCast','equip','fire','gem','music']){
+    for(const key of ['enemyRise','enemyHit','enemyDeath','enemyGuard','enemyBreak','enemyRoar','enemyRush','enemyAim','enemyCast','equip','fire','gem','music','aegis','absorb','beam','vortex','release','rain','arrows']){
       assert.ok(out.counts[key]>0,key);
     }
     const [a,b,c,d]=out.sides;
     assert.ok(a>.001&&d>.001&&a>b*2&&d>c*2);
     assert.ok(out.peak>.01&&out.peak<.85);
     assert.ok(out.jump<.08&&out.quiet<.0001);
-    console.log('PASS positional enemy sounds, one cast per volley, shots, gems, independent mutes and clean release');
+    console.log('PASS all class skills, positional enemy sounds, one cast per volley, shots, gems, independent mutes and clean release');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

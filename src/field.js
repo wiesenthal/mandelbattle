@@ -12,8 +12,12 @@ class Field {
   }
   startWorkers(){
     if(this.workers.length||this.software)return;
-    const code=`const Coast={${Coast.distance.toString()},${Coast.paint.toString()}};
+    const code=`const Coast={${Coast.distance.toString()},${Coast.colorIndex.toString()},${Coast.paint.toString()}};
+      let terrain;
+
       onmessage=({data:job})=>{
+        if(job.terrain){terrain=job.terrain;return}
+        if(!job.palette)job.palette=terrain;
         const pixels=new Uint8ClampedArray(job.w*job.h*4);
         Coast.paint(job,pixels);
         postMessage(pixels,[pixels.buffer]);
@@ -29,6 +33,7 @@ class Field {
           this.finish(tile,e.data);
         };
         worker.onerror=()=>this.fallback();
+        worker.postMessage({terrain:terrainPalette});
         this.workers.push(worker);
       }
     }catch{this.fallback()}
@@ -59,7 +64,7 @@ class Field {
     const span=Coast.span*2**(tile.chart.z-tile.level/2),pitch=span*this.tileSize/this.unit;
     const size=this.tileSize/divisor+2;
     return {x:(tile.i+.5)*pitch,y:-(tile.j+.5)*pitch,
-      span,chart:tile.chart,colors:tile.colors,limit:Coast.budget(tile.level),rim:Coast.rim,w:size,h:size,unit:this.unit/divisor};
+      span,chart:tile.chart,level:tile.level,palette:tile.palette,limit:Coast.budget(tile.level),rim:Coast.rim,w:size,h:size,unit:this.unit/divisor};
   }
   finish(tile,pixels){
     if(this.tiles.get(tile.key)===tile){
@@ -76,7 +81,9 @@ class Field {
         if(worker.tile||!this.queue.length)continue;
         const tile=worker.tile=this.queue.shift();
         tile.busy=true;
-        worker.postMessage(this.job(tile));
+        const job=this.job(tile);
+        if(job.palette===terrainPalette)job.palette=null;
+        worker.postMessage(job);
       }
     }else if(!this.pending){
       const tile=this.pending=this.queue.shift();
@@ -103,7 +110,7 @@ class Field {
       // A precision change alters the coordinate basis, never the scene.
       let frame=this.frames.get(k);
       if(!frame||frame.menu!==menu||frame.chart.z>chart.z){
-        frame={chart,menu,colors:themeAt(menu?0:k*50).colors};
+        frame={chart,menu,palette:menu?[terrainPalette[0]]:terrainPalette};
         this.frames.set(k,frame);
       }
       let x=ox,y=oy;
@@ -121,7 +128,7 @@ class Field {
           let tile=this.tiles.get(key);
           if(pass==='previous'&&!tile?.sharp)continue;
           if(!tile){
-            tile={key,i,j,level:k,chart:frame.chart,colors:frame.colors};
+            tile={key,i,j,level:k,chart:frame.chart,palette:frame.palette};
             this.tiles.set(key,tile);
           }
           const left=x+i*size,top=y+j*size;

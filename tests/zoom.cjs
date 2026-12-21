@@ -1,4 +1,4 @@
-// Measure the actual orange pixels on the game canvas, after steering away
+// Measure the bright edge of the set on the game canvas, after steering away
 // from the spawn point. A doubling should project them through screen center.
 const {chromium,webkit}=require('playwright');
 const path=require('node:path');
@@ -16,21 +16,30 @@ fs.mkdirSync(out,{recursive:true});
   page.on('pageerror',e=>errors.push(e.message));
   async function sample(min,name,previous){
     for(;;){
-      await page.waitForFunction(m=>mode!=='play'||(battle.depth>=m&&!battle.shake),min,{timeout:18000});
-      const result=await page.evaluate(({min,previous})=>{
+      // Sample in the first rendered frame that crosses the target. A trip
+      // back to Node between crossing and capture can miss several meters.
+      const result=await page.evaluate(async ({min,previous})=>{
+        const deadline=performance.now()+18000;
+        while(mode==='play'&&(battle.depth<min||battle.shake)){
+          if(performance.now()>deadline)throw new Error('No stable terrain sample at '+min);
+          await new Promise(requestAnimationFrame);
+        }
         if(mode==='draft')return 'upgrade';
         if(mode!=='play')return 'ended';
         if(battle.depth<min||battle.shake)return null;
         const {data}=ctx.getImageData(0,0,1280,800);
-        function orange(x,y){
-          const i=4*(y*1280+x);
-          return data[i]>70&&data[i]>data[i+1]*1.5&&data[i]>data[i+2]*1.4;
+        // Detect a luminous point next to the solid interior, regardless of
+        // its reveal palette. A color-only test also counts enemies and shots.
+        const light=i=>data[i]+data[i+1]+data[i+2];
+        function edge(x,y){
+          const i=4*(y*1280+x),row=4*1280;
+          return light(i)>230&&Math.min(light(i-8),light(i+8),light(i-2*row),light(i+2*row))<70;
         }
         const z=battle.zoom;
         if(!previous){
           const points=[];
           for(let y=251;y<=441;y+=2)for(let x=381;x<900;x+=2){
-            if(Math.hypot(x-640,y-400)>80&&orange(x,y))points.push([x-640,y-400]);
+            if(Math.hypot(x-640,y-400)>80&&edge(x,y))points.push([x-640,y-400]);
           }
           return {points,z,y:battle.player.y};
         }
@@ -40,7 +49,7 @@ fs.mkdirSync(out,{recursive:true});
           for(const [u,v] of previous.points){
             const x=Math.round(640+u*scale)+dx,y=Math.round(400+v*scale);
             search:for(let j=y-3;j<=y+3;j++)for(let i=x-3;i<=x+3;i++){
-              if(orange(i,j)){count++;break search}
+              if(edge(i,j)){count++;break search}
             }
           }
           return count/previous.points.length;
@@ -66,13 +75,15 @@ fs.mkdirSync(out,{recursive:true});
     const a=await sample(27,'before');
     console.log('First frame',a.z*100,'m,',a.points.length,'pixels, moved',a.y);
     assert.ok(a.y>112&&a.points.length>80);
+    await page.keyboard.down('z');
     const b=await sample(a.z*100+100,'after',a);
+    await page.keyboard.up('z');
     console.log('Second frame',b);
     assert.ok(Math.abs(a.y-b.y)<.01);
     assert.ok(b.scale>=2&&b.scale<2.08);
-    assert.ok(b.aligned>.68&&b.aligned>b.shifted+.32);
+    assert.ok(b.aligned>.82&&b.aligned>b.shifted+.45);
     assert.deepEqual(errors,[]);
-    console.log('PASS visible coastline magnifies around the knight after steering');
+    console.log('PASS visible coastline doubles around the player during Dive after steering');
   }finally{
     const video=page.video();
     await context.close();

@@ -11,8 +11,9 @@ const themes=[
   {name:'Orchid Rift',rgb:[20,6,38, 62,24,123, 98,18,69, 189,148,56],accent:[255,142,226]},
   {name:'Jade Sea',rgb:[4,18,32, 14,68,93, 21,116,9, 161,133,0],accent:[93,255,188]}
 ];
+const themeLength=760;
 function themeAt(depth){
-  const stage=Math.max(0,depth/760),index=Math.floor(stage)%themes.length;
+  const stage=Math.max(0,depth/themeLength),index=Math.floor(stage)%themes.length;
   const next=(index+1)%themes.length,t=stage%1,blend=t*t*(3-2*t);
   const from=themes[index],to=themes[next];
   const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*blend);
@@ -21,6 +22,8 @@ function themeAt(depth){
   return {name:(blend<.5?from:to).name,colors:mix(from.rgb,to.rgb),color,
     ice:weight(1)+weight(4),gold:weight(2)+weight(3)};
 }
+// Sample the repeating gradient every five meters once for the tile renderer.
+const terrainPalette=Array.from({length:themes.length*themeLength/5},(_,i)=>themeAt(i*5).colors);
 const treasures=[
   null, // The first slot is the class weapon.
   {name:'Frost guard',art:'guard',color:'#79dfff',info:t=>'Blocks a monster hit every '+guardTime(t)+'s'},

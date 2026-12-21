@@ -47,6 +47,10 @@ function select(id,silent=false){
   $('weaponName').textContent=arm.name;
   weaponIcon($('chosen'),selection);
   $('trait').textContent=arm.info;
+  const a=arm.ability;
+  setIcon($('talent').querySelector('canvas'),icon(a.key));
+  $('talent').querySelector('strong').textContent=a.name;
+  $('talent').querySelector('span').textContent=a.hint;
   const hp=$('health');
   hp.setAttribute('aria-label',arm.hearts+' hearts');
   hp.height=24;hp.width=arm.hearts*23;
@@ -84,6 +88,12 @@ function start(){
   sound.start();sound.play('start');sound.beat=0;
   runBest=best;previousTier=0;
   battle=new Battle(W/gScale,H/gScale,selection,(event,source)=>sound.play(event,source));
+  const button=$('ability'),a=battle.ability;
+  setIcon(button.querySelector('canvas'),icon(a.key));
+  button.querySelector('span').textContent=a.name;
+  button.style.setProperty('--tone',battle.arm.color);
+  button.title=a.name+' · '+a.info;
+  button.setAttribute('aria-label',a.name);
   updateMoves();
 }
 function panel(value,overline,heading){
@@ -111,11 +121,12 @@ function help(){
   line('blade',touch?'<b>Drag to move.</b> Hold another finger on a target to fire. Hold Charge, then release at gold.':'<b>Move with WASD.</b> Hold click to fire. Hold Q or J to aim in slow motion. Release at gold for a finisher.');
   line('guard','<b>Blue arcs block frontal hits.</b> Flank the shield or break it with a charged attack. Strike during the gold opening for extra damage.');
   line('skull','<b>Red rings hit both sides.</b> Change direction when the ring locks. Lure enemies into it to break their guards. Rings and charging enemies cost two hearts.');
-  line('dive',(touch?'<b>Hold Dive':'<b>Hold Z or scroll up')+' to zoom twice as fast.</b> You stay at the center.');
+  const a=arms[selection].ability;
+  line(a.key,'<b>'+(touch?'Tap ':'Press E or right-click for ')+a.name+'.</b> '+a.info);
+  line('dive','<b>Fractal energy.</b> '+(touch?'Hold Dive':'Hold Z or scroll up')+' for 3× zoom. Charging and '+a.name+' give 4×. You keep the depth you gain.');
   line('dash','<b>Dash into an incoming shot or charge</b> '+(touch?'':'with Space or Shift ')+'to parry. Your counter deals extra damage and recharges Dash sooner.');
   line('shield','<b>Walls cost two hearts.</b> Slam enemies into them. Tentacles in deep space grab and throw you. Dash to escape the throw. Follow the gold arrows back.');
-  line('nova','<b>Nova</b> clears nearby shots and slows time. '+(touch?'':'Press E or right-click.'));
-  line('bag','<b>Hunt crowned enemies.</b> Get close or use Nova to claim loot before it fades. Boss bags refill a potion. '+(touch?'Tap Heal':'Press R')+' to recover two hearts.');
+  line('bag','<b>Hunt crowned enemies.</b> Get close or use '+a.name+' to claim loot before it fades. Boss bags refill a potion. '+(touch?'Tap Heal':'Press R')+' to recover two hearts.');
   line('gem','<b>Collect gems for upgrades.</b> You attack automatically when you stop aiming.');
   action('Got it',menu,true);
 }
@@ -133,6 +144,8 @@ function pause(){
     const tier=battle.gear[i],item=treasures[i];
     if(tier)line(item.art,'<b>'+item.name+' '+tier+'</b><br>'+item.info(tier));
   }
+  const a=battle.ability;
+  line(a.key,'<b>'+a.name+' · '+Number(battle.abilityDelay.toFixed(1))+'s cooldown · 4× zoom</b><br>'+a.info);
   const mix=document.createElement('div');
   mix.id='mix';mix.setAttribute('role','group');mix.setAttribute('aria-label','Sound effects');
   for(const [key,name] of Object.entries(soundGroups)){
@@ -194,6 +207,8 @@ function updateMoves(){
   if($('stock').textContent!==stock)$('stock').textContent=stock;
   $('heal').disabled=b.potions===0||b.player.hp>=b.player.hpMax;
   $('boost').classList.toggle('active',b.boost);
+  $('ability').classList.toggle('casting',!!b.cast);
+  $('charge').classList.toggle('casting',b.focus>0);
   if(previousTier!==b.tier){
     previousTier=b.tier;
     const weapon=weaponInfo(b.weapon,b.tier);
@@ -203,10 +218,11 @@ function updateMoves(){
     $('charge').style.setProperty('--tone',b.arm.color);
     weaponIcon($('charge').querySelector('canvas'),b.weapon,b.tier);
   }
-  for(const [name,cd,delay] of [['dash',b.dashCD,b.dashDelay],['nova',b.novaCD,b.novaDelay]]){
-    const el=$(name),text=cd>.04?(cd<1?cd.toFixed(1):Math.ceil(cd))+'s':'';
+  for(const [name,cd,delay] of [['dash',b.dashCD,b.dashDelay],['ability',b.abilityCD,b.abilityDelay]]){
+    const el=$(name),casting=name==='ability'&&b.cast;
+    const text=!casting&&cd>.04?(cd<1?cd.toFixed(1):Math.ceil(cd))+'s':'';
     if(el.dataset.count!==text)el.dataset.count=text;
-    const pct=Math.min(100,Math.round(cd/delay*100))+'%';
+    const pct=Math.min(100,Math.round((casting?casting.left/casting.duration:cd/delay)*100))+'%';
     if(el.style.getPropertyValue('--charge')!==pct)el.style.setProperty('--charge',pct);
   }
 }
@@ -225,13 +241,17 @@ function dash(){
   const angle=Math.hypot(x,y)>.05?Math.atan2(y,x):aim??(nearest?towards(p,nearest):p.dir);
   battle.dash(angle);
 }
-function nova(){if(mode==='play')battle.nova()}
+function activate(){
+  if(mode!=='play')return;
+  if(touch&&manual===null)pointer=null;
+  battle.activate();
+}
 $('start').onclick=start;
 $('pause').onclick=pause;
 $('full').onclick=fullscreen;
 $('sound').onclick=toggleSound;
 $('help').onclick=help;
-$('dash').onclick=dash;$('nova').onclick=nova;
+$('dash').onclick=dash;$('ability').onclick=activate;
 $('heal').onclick=()=>{if(mode==='play')battle.potion()};
 $('charge').onpointerdown=e=>{
   if(mode!=='play')return;
@@ -275,7 +295,7 @@ window.addEventListener('keydown',e=>{
     keys.add(k);
     if(k==='Escape'||k==='KeyP')pause();
     else if(k==='Space'||k.startsWith('Shift'))dash();
-    else if(k==='KeyE'||k==='KeyK')nova();
+    else if(k==='KeyE'||k==='KeyK')activate();
     else if(k==='KeyR')battle.potion();
   }
 });
@@ -288,7 +308,7 @@ screenCanvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
     if(!stick)stick={...pointer,id:e.pointerId,dx:0,dy:0,drag:false};
     else manual=e.pointerId;
-  }else if(e.button===2)nova();
+  }else if(e.button===2)activate();
   else if(e.button===0){manual=e.pointerId;tap=true}
 });
 screenCanvas.addEventListener('pointermove',e=>{

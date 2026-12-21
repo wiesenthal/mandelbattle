@@ -44,6 +44,10 @@ h1 canvas{display:block;width:100%}
 #profile>div:first-child{display:flex;align-items:center;justify-content:center;gap:.46em;color:var(--tone);font-size:1.12em}
 #chosen{width:2em}
 #health{height:.96em}
+#talent{display:flex;gap:.45em;align-items:center;justify-content:center;margin-top:.32em;font-size:.88em;font-weight:650;color:#f6f1ff;text-shadow:0 2px 4px var(--ink)}
+#talent canvas{width:1.65em}
+#talent strong{color:var(--tone);font-weight:900}
+#talent kbd{font-size:.84em;padding:.15em .42em}
 #trait{color:#f0eafb;font-size:.93em;font-weight:650;text-shadow:0 2px 3px #090521}
 .primary{background:var(--mint);color:#0c1830;box-shadow:inset 0 4px #caffec,inset 0 -7px #108580,inset 0 -10px #22cfb4;clip-path:var(--bevel);letter-spacing:-.02em;font-size:clamp(20px,min(2.1vw,3.6vh),34px);font-weight:900;padding:.54em 1em .76em;min-height:54px}
 #start{width:72%;min-width:246px}
@@ -66,7 +70,7 @@ h1 canvas{display:block;width:100%}
   #guide{display:none}
 }
 @media(pointer:coarse),(max-height:550px){
-  #guide,.primary kbd{display:none}
+  #guide,.primary kbd,#talent kbd{display:none}
 }
 @media(max-height:550px) and (min-aspect-ratio:9/10){
   :root{--top:max(10px,env(safe-area-inset-top));--gutter:max(14px,env(safe-area-inset-left));--menu-width:min(45vw,73vh)}
@@ -76,6 +80,8 @@ h1 canvas{display:block;width:100%}
   #classes{margin:.45em 0 .15em}
   #classes canvas{height:2.5em}
   #pickTitle,#classes small{display:none}
+  #talent{font-size:11px;margin-top:1px}
+  #talent canvas{width:1.4em}
   #start{font-size:18px;min-height:42px;min-width:210px}
   #record{top:7px;left:9px;transform:scale(.8);transform-origin:0 0}
 }
@@ -90,7 +96,12 @@ h1 canvas{display:block;width:100%}
 #moves button:before{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;z-index:2;text-shadow:0 1px 4px #000;font:900 21px var(--mono)}
 #moves canvas{width:38px}
 #moves kbd{font-size:12px}
-#moves #charge{box-shadow:inset 0 0 0 2px var(--tone),inset 0 -5px #302956}
+#moves #charge,#moves #ability{box-shadow:inset 0 0 0 2px var(--tone),inset 0 -5px #302956}
+#moves #ability{color:var(--tone)}
+#moves #ability.casting,#moves #charge.casting{color:#100c2b;background:var(--tone);box-shadow:0 0 14px var(--tone),inset 0 3px #ffffffb0,inset 0 -5px #15123050}
+#moves #ability.casting:after{background:#ffffff85;top:auto;bottom:5px;height:4px;left:5px;width:var(--charge)}
+#moves #ability.casting kbd,#moves #charge.casting kbd{color:#fff}
+#moves #charge.casting #tier{color:inherit;background:transparent}
 #tier{color:var(--tone);font:800 .92em var(--mono)}
 .perks{color:var(--mint);font-size:.88em}
 .mixTitle{margin-top:1.5em}

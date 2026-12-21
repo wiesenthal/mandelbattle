@@ -1,15 +1,27 @@
 const arms=[
   {role:'Knight',name:'Riftblade',color:'#50ffdc',hearts:6,speed:248,reach:118,delay:.44,damage:26,
     info:'Cut through shots. Charge for a spinning slash.',
+    ability:{key:'aegis',name:'Aegis',cooldown:10,duration:1.8,
+      hint:'Store shots, then blast foes away.',
+      info:'Block monster hits and absorb shots. Each shot powers the final blast. Walls still hurt.'},
     tiers:[['Tideblade','25% longer swings and waves'],['Mirror Edge','Swats reflect enemy shots'],['Whirlwind','Spin every second swing']]},
   {role:'Lancer',name:'Storm Lance',color:'#cc9aff',hearts:5,speed:260,reach:216,delay:.59,damage:36,
     info:'Pierce a line. Charge for a lightning fan.',
+    ability:{key:'beam',name:'Beam',cooldown:8,duration:1.6,
+      hint:'Steer lightning through shields.',
+      info:'Sweep a beam through enemies and break their guards. Aim to steer, or let it track the nearest enemy.'},
     tiers:[['Sky Pike','25% more reach and bolt speed'],['Thunderfork','Fire three bolts every third volley'],['Tempest','Hits arc to a nearby enemy']]},
   {role:'Dervish',name:'Sun Disc',color:'#ff9753',hearts:5,speed:282,reach:318,delay:.83,damage:16,
     info:'Hit again on return. Charge to throw five.',
+    ability:{key:'vortex',name:'Vortex',cooldown:9,duration:1.7,
+      hint:'Pull foes in and fling them out.',
+      info:'Draw enemies into spinning blades, then hurl them outward. Line up a wall for a smash.'},
     tiers:[['Flare Disc','50% more damage on return'],['Twin Suns','Triple throw every second toss'],['Eclipse','Returning blades break guards']]},
   {role:'Ranger',name:'Starbow',color:'#ffe267',hearts:4,speed:268,reach:492,delay:.29,damage:15,
     info:'Snipe from afar. Charge for a storm of arrows.',
+    ability:{key:'rain',name:'Rain',cooldown:9,duration:1.8,
+      hint:'Pin targets under falling arrows.',
+      info:'Pin up to five enemies under four waves of arrows. They can still fire. Bosses slow down instead.'},
     tiers:[['Briar Bow','Arrows pierce a second target'],['Gale Bow','Fire a fan every second volley'],['Comet Bow','Five-arrow fans, nine on charge']]}
 ];
 function weaponInfo(id,tier){
@@ -23,7 +35,7 @@ const upgrades=[
   {key:'power',name:'Honed edge',art:'blade',max:5,text:'Deal 20% more damage.'},
   {key:'rapid',name:'Quick hands',art:'bolt',max:4,text:'Attack 24% faster.'},
   {key:'dash',name:'Aftershock',art:'dash',max:3,text:'Dash more often and throw enemies farther into walls.'},
-  {key:'nova',name:'Supernova',art:'nova',max:3,text:'Charge Nova faster and extend its slowdown.'},
+  {key:'skill',name:'Fractal energy',art:'energy',max:3},
   {key:'heart',name:'Second wind',art:'heart',max:3,text:'Add one heart to your maximum and recover one heart.'},
   {key:'arc',name:'Chain spark',art:'bolt',max:3,text:'Each kill shocks another nearby foe for 16 damage.'},
   {key:'ward',name:'Ice armor',art:'shield',max:2,text:'Slow enemies for longer after taking a hit.'}
@@ -70,7 +82,7 @@ class Battle {
     this.tentacles=new Tentacles();
     this.mark=null;this.markCD=0;this.baits=0;this.firstMark=true;
     this.foes=[];this.drops=[];this.firstBag=true;this.bullets=[];this.discs=[];this.effects=[];
-    this.streak=0;this.attackCD=0;this.dashCD=0;this.novaCD=0;
+    this.streak=0;this.attackCD=0;this.dashCD=0;this.abilityCD=0;this.cast=null;
     this.dashTime=0;this.slow=0;this.freeze=0;this.shake=0;this.flash=0;
     this.attack=null;this.message='';this.messageTime=0;
     this.focus=0;this.focusAngle=0;this.waitRelease=false;
@@ -91,7 +103,11 @@ class Battle {
   get waveNumber(){return 3*this.bosses+Math.min(3,this.wave)}
   get variant(){return this.bosses%regions.length}
   get region(){return regions[this.variant]}
-  get speed(){return (15+14*Math.min(1,this.depth/800))*(this.boost?2:1)}
+  get baseSpeed(){return 15+14*Math.min(1,this.depth/800)}
+  zoomRate(charging){return this.cast||charging?4:this.boost?3:1}
+  get diveRate(){return this.zoomRate(this.focus>0)}
+  zoomSpeed(rate){return this.baseSpeed*(rate===1&&this.slow>0?.19:rate)}
+  get speed(){return this.zoomSpeed(this.diveRate)}
   get camera(){return this.player}
   resize(w,h){
     const ratio=Math.min(w,h)/this.short;
@@ -100,21 +116,25 @@ class Battle {
     this.reef.update(this.short,this.depth,this.player);
     this.tentacles.scan=0;
   }
-  scaleWorld(factor){
+  // The reef, hazards and ground loot stay in the same complex plane.
+  // Flying objects keep their combat pace while energy accelerates the terrain.
+  scaleWorld(factor,air=factor){
     const p=this.player;
     magnify(this.reef.origin,p,factor);
     this.tentacles.scale(p,factor);
     if(this.mark)magnify(this.mark,p,factor);
     for(const group of [this.drops,this.foes,this.bullets,this.discs,this.effects,this.shots]){
       for(const obj of group){
-        magnify(obj,p,factor);
-        if(obj.to)magnify(obj.to,p,factor);
+        magnify(obj,p,group===this.drops&&!obj.pulled?factor:air);
+        if(obj.to)magnify(obj.to,p,air);
         if(obj.source)magnify(obj.source,p,factor);
       }
     }
   }
   get dashDelay(){return 1.65/(1+this.stats.dash*.25)}
-  get novaDelay(){return 10/(1+this.stats.nova*.28)}
+  get ability(){return this.arm.ability}
+  recharge(rank){return this.ability.cooldown/(1+rank*.25)}
+  get abilityDelay(){return this.recharge(this.stats.skill)}
   get power(){return (1+this.stats.power*.20)*(1+.12*this.gear[0])}
   get boss(){return this.foes.find(e=>e.type==='king')}
   announce(head,sub,duration=2.3){
@@ -348,7 +368,7 @@ class Battle {
   }
   hurt(wall=false,heavy=false){
     const p=this.player;
-    if(this.state!=='play'||(!wall&&(p.immune>0||this.dashTime>0||this.tentacles.grip||this.tentacles.flight)))return;
+    if(this.state!=='play'||(!wall&&(this.cast?.key==='aegis'||p.immune>0||this.dashTime>0||this.tentacles.grip||this.tentacles.flight)))return;
     if(!wall&&this.gear[1]&&this.guardCD<=0){
       this.guardCD=guardTime(this.gear[1]);p.immune=.68;
       this.emit('pulse',p,.32,{radius:65,color:'#87eeff'});
@@ -374,7 +394,7 @@ class Battle {
     this.drops.push({...copy(f),life:boss?14:7,value:0,slot,extra:boss?accessory:null,boss,pulled:boss});
     if(!boss&&this.firstBag){
       this.firstBag=false;
-      if(!this.mark)this.announce('Weapon upgrade','Move close or use Nova to pull it in',2.5);
+      if(!this.mark)this.announce('Weapon upgrade','Move close or use '+this.ability.name+' to pull it in',2.5);
     }
   }
   potion(){
@@ -491,21 +511,77 @@ class Battle {
     }
     this.dashTime=Math.max(0,this.dashTime-dt);
   }
-  pulse(p,radius,damage,color){
-    this.emit('pulse',p,.45,{radius,color});
-    this.emit('burst',p,.35,{color});
-    for(const f of this.foes)if(dist(f,p)<radius+f.r)this.hit(f,damage*this.power,towards(p,f),620);
-    this.bullets=this.bullets.filter(b=>dist(p,b)>radius);
-    this.shake=6;this.slow=Math.max(this.slow,.56);
-    for(const gem of this.drops)if(dist(p,gem)<radius*1.45)gem.pulled=true;
+  activate(){
+    if(this.state!=='play'||this.cast||this.abilityCD>0)return;
+    const p=this.player,{key,duration}=this.ability;
+    this.abilityCD=this.abilityDelay;
+    this.cast={key,left:duration,duration,angle:p.dir,stored:0,targets:[],next:0};
+    this.emit('pulse',p,.32,{radius:120,color:this.arm.color});
+    p.immune=Math.max(p.immune,.22);
+    this.signal(key);
   }
-  nova(){
-    if(this.state!=='play'||this.novaCD>0)return;
-    this.novaCD=this.novaDelay;
-    this.pulse(this.player,296,46,'#ffca58');
-    this.slow=1.08+this.stats.nova*.4;
-    this.player.immune=Math.max(this.player.immune,.52);
-    this.signal('nova');
+  abilityStep(dt,aim){
+    const c=this.cast,p=this.player;
+    if(!c)return;
+    const tick=c.next<1e-8;
+    if(c.key==='aegis'){
+      this.bullets=this.bullets.filter(b=>{
+        if(dist(p,b)>83)return true;
+        this.emit('sparks',b,.24,{color:this.arm.color,angle:towards(p,b)});
+        if(c.stored<8)c.stored++;
+        this.signal('absorb');
+        return false;
+      });
+    }else if(c.key==='beam'){
+      const nearest=this.nearest(p,680);
+      c.angle=aim??(nearest?towards(p,nearest):c.angle);
+      if(tick){
+        c.next+=.2;
+        for(const f of this.foes){
+          const a=towards(p,f)-c.angle,d=dist(p,f),alongRay=Math.cos(a)*d;
+          if(alongRay>=-f.r&&alongRay<=680+f.r&&Math.abs(d*Math.sin(a))<=f.r+19){
+            this.hit(f,15*this.power,c.angle,22,'charged');
+          }
+        }
+      }
+    }else if(c.key==='vortex'){
+      if(tick)c.next+=.25;
+      for(const f of this.foes){
+        const d=dist(p,f);
+        if(d>335+f.r||f.wake>0||f.hp<=0||f.recoil>0)continue;
+        const a=towards(p,f),pull=clamp((133-d)*6,-395,395)*(f.type==='king'?.32:1);
+        // Velocities flow through the usual movement and swept wall collision.
+        f.dx=Math.cos(a)*pull-Math.sin(a)*95;
+        f.dy=Math.sin(a)*pull+Math.cos(a)*95;
+        if(tick&&Math.abs(d-133)<f.r+48)this.hit(f,11*this.power,a);
+      }
+    }else if(c.key==='rain'){
+      c.targets=c.targets.filter(f=>f.hp>0&&f.wake<=0&&dist(p,f)<680);
+      if(c.targets.length<5){
+        const candidates=this.foes.filter(f=>f.hp>0&&f.wake<=0&&dist(p,f)<570&&!c.targets.includes(f));
+        candidates.sort((a,b)=>dist(a,p)-dist(b,p));
+        c.targets.push(...candidates.slice(0,5-c.targets.length));
+      }
+      if(tick){
+        c.next+=.45;
+        for(const f of c.targets)this.hit(f,20*this.power,Math.PI/2,0,'rain');
+        if(c.targets.length)this.signal('arrows');
+      }
+    }
+    c.next-=dt;c.left-=dt;
+    if(c.left<1e-8&&(c.key==='aegis'||c.key==='vortex')){
+      const shield=c.key==='aegis',radius=shield?286:232;
+      const damage=shield?48+12*c.stored:36;
+      for(const f of this.foes)if(dist(p,f)<radius+f.r){
+        this.hit(f,damage*this.power,towards(p,f),shield?630:1060,'blast');
+      }
+      this.emit('pulse',p,.43,{radius,color:this.arm.color});
+      this.emit('burst',p,.33,{color:this.arm.color});
+      this.shake=5;this.signal('release');
+    }
+    // Include loot from the final hit.
+    for(const g of this.drops)if(dist(p,g)<430)g.pulled=true;
+    if(c.left<1e-8)this.cast=null;
   }
   orbits(){
     const n=this.stats.orbit;
@@ -515,7 +591,7 @@ class Battle {
     const p=this.player;
     const {x=0,y=0,attack=false,aim}=input, length=Math.max(1,Math.hypot(x,y));
     this.dashCD=Math.max(0,this.dashCD-dt);
-    this.novaCD=Math.max(0,this.novaCD-dt);
+    this.abilityCD=Math.max(0,this.abilityCD-dt);
     this.attackCD=Math.max(0,this.attackCD-dt);
     this.guardCD=Math.max(0,this.guardCD-dt);
     this.aiming=false;
@@ -580,7 +656,7 @@ class Battle {
     }
     // Far from the player, swim against the radial motion of the dive.
     // Keep the usual attack speed and knockback once within striking range.
-    const expansion=Math.LN2*this.speed/100;
+    const expansion=Math.LN2*this.baseSpeed/100;
     const range=Math.min(190,.64*f.speed/expansion);
     if(d>range&&f.rush<=0&&Math.hypot(f.dx,f.dy)<100){
       const drift=(d-range)*expansion;
@@ -758,14 +834,18 @@ class Battle {
     // until the strike, throw and subsequent rebound have resolved.
     const hazard=this.tentacles;
     if(hazard.grip||hazard.flight||p.recoil>0||p.wallCD>1||this.dashTime>0)return;
-    if(this.mark||hazard.arms.some(a=>a.aim&&!a.retreat))return;
+    if(this.cast||this.mark||hazard.arms.some(a=>a.aim&&!a.retreat))return;
     if(this.xp>=this.goal&&this.state==='play'){
       this.xp-=this.goal;
       this.level++;this.goal=Math.min(55,4+3*(this.level-1));
       const pool=upgrades.filter(u=>this.stats[u.key]<u.max);
       this.choices=[];
       while(pool.length&&this.choices.length<3){
-        this.choices.push(pool.splice(Math.floor(this.random()*pool.length),1)[0]);
+        const [item]=pool.splice(Math.floor(this.random()*pool.length),1);
+        if(item.key==='skill'){
+          const before=Number(this.abilityDelay.toFixed(1)),after=Number(this.recharge(this.stats.skill+1).toFixed(1));
+          this.choices.push({...item,text:'Reduce the cooldown of '+this.ability.name+' from '+before+'s to '+after+'s.'});
+        }else this.choices.push(item);
       }
       if(this.choices.length){
         this.state='draft';this.signal('level');
@@ -779,7 +859,9 @@ class Battle {
   choose(i){
     if(this.state!=='draft'||!this.choices[i])return;
     const key=this.choices[i].key,p=this.player;
+    const delay=this.abilityDelay;
     this.stats[key]++;
+    if(key==='skill')this.abilityCD*=this.abilityDelay/delay;
     if(key==='heart'){p.hpMax++;p.hp++}
     p.immune=Math.max(p.immune,1);
     this.state='play';
@@ -798,10 +880,16 @@ class Battle {
     this.flash=Math.max(0,this.flash-dt);
     this.slow=Math.max(0,this.slow-dt);
     const enemyDT=dt*(this.slow>0?.19:this.focus>.12?.34:1);
-    const advance=enemyDT*this.speed/100;
+    // Charging slows the monsters only. A dive or a class ability always
+    // advances real terrain depth, even during the slowdown after a hit.
+    const charging=input.attack&&!this.waitRelease&&this.player.recoil<=0&&this.dashTime<=0&&
+      !this.tentacles.grip&&!this.tentacles.flight;
+    const rate=this.zoomRate(charging);
+    const advance=dt*this.zoomSpeed(rate)/100;
+    const air=enemyDT*this.baseSpeed/100;
     this.zoom+=advance;
     this.theme=themeAt(this.depth);
-    this.scaleWorld(2**advance);
+    this.scaleWorld(2**advance,2**air);
     for(const fx of this.effects)fx.left-=dt;
     this.effects=this.effects.filter(fx=>fx.left>0);
     this.reef.update(this.short,this.depth,this.player);
@@ -810,6 +898,7 @@ class Battle {
     this.tentacles.step(this,enemyDT);
     this.move(dt,input);
     this.rebound(p,before);
+    this.abilityStep(dt,input.aim);
     for(let i=0;i<this.foes.length;i++){
       const f=this.foes[i];
       f.blink-=dt;f.hitCD-=dt;f.wallCD-=enemyDT;f.start=copy(f);
@@ -823,6 +912,10 @@ class Battle {
     }
     for(const f of this.foes){
       if(f.hp<=0)continue;
+      if(this.cast?.key==='rain'&&this.cast.targets.includes(f)&&f.recoil<=0){
+        const hold=f.type==='king'?.6:1;
+        f.x+=(f.start.x-f.x)*hold;f.y+=(f.start.y-f.y)*hold;
+      }
       this.rebound(f,f.start);
       if(f.wake<=0&&f.hp>0&&dist(f,p)<f.r+13)this.hurt(false,f.rush>0);
     }

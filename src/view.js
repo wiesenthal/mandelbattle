@@ -361,7 +361,8 @@ function slash(a,r,k,side,special){
 }
 function drawHero(b){
   const p=b.player,t=b.time,a=b.attack;
-  const bob=2.5*Math.sin(t*6),s=1.46,flip=p.face<0;
+  const beam=b.cast?.key==='beam'&&!a&&!b.focus?b.cast:null;
+  const bob=2.5*Math.sin(t*6),s=1.46,flip=beam?Math.cos(beam.angle)<0:p.face<0;
   ctx.save();ctx.translate(p.x,p.y);
   glow(0,0,76,b.arm.color,.23);
   if(b.dashTime>0)glow(0,0,82,sky,.7);
@@ -389,7 +390,7 @@ function drawHero(b){
     if(Math.floor(t*14)%2)ctx.globalAlpha=.67;
   }
   const idle=b.weapon===3?-.32:-.88;
-  let angle=b.aiming?p.dir:flip?-Math.PI-idle:idle;
+  let angle=beam?beam.angle:b.aiming?p.dir:flip?-Math.PI-idle:idle;
   const id=a?a.id:b.weapon, w=arms[id],k=a?1-a.left/a.duration:0;
   let reach=id===3?26:19,extend=id===3?.82:1;
   if(a){
@@ -427,7 +428,7 @@ function drawHero(b){
       label('RELEASE',0,-60,14,cream,'center',true);
     }
   }
-  const active=a||b.focus>.08||b.aiming;
+  const active=beam||a||b.focus>.08||b.aiming;
   const wx=active?Math.cos(angle)*reach:p.face*(id===3?32:20),wy=active?Math.sin(angle)*reach:4+bob;
   const running=Math.hypot(p.vx,p.vy)>45;
   stamp(hero(Math.floor(t*(running?15:8))%8,id),0,bob,s,p.vx*.00052,flip);
@@ -507,7 +508,14 @@ function hud(b){
   const heading=b.boss?b.region.boss.toUpperCase():(compact?'':b.theme.name.toUpperCase()+' · ')+'WAVE '+b.waveNumber;
   label(heading,0,6,compact?12:15,b.theme.color,'center',true);
   label(Math.floor(b.depth).toLocaleString('en-US')+' m',0,33,compact?20:26);
-  if(!b.boss)label((b.boost?'×2  ':'')+Math.round(b.speed)+' m/s',0,compact?54:61,compact?11:13,b.boost?mint:sky,'center',true);
+  if(b.diveRate>1){
+    const x=b.boss?(compact?62:128):0,y=b.boss?32:compact?54:63;
+    const s=b.cast||b.focus?b.arm.color:mint;
+    const text='×'+b.diveRate+(b.boss&&compact?'':'  '+Math.round(b.speed)+' m/s');
+    const width=b.boss&&compact?34:compact?94:114;
+    rect(x-width/2,y-10,width,21,'#100a27df');
+    label(text,x,y,compact?12:15,s,'center',true);
+  }else if(!b.boss)label(Math.round(b.speed)+' m/s',0,compact?54:61,compact?11:13,sky,'center',true);
   if(b.boss){
     const k=b.boss, w=compact?Math.min(W*.46,200):308;
     ctx.translate(compact?-W*.05/scale:0,small?51:68);
@@ -546,7 +554,7 @@ function hud(b){
     label(item.name+' T'+(weapon?b.tier:tier),-92,-8,16,color,'left');
     label(weapon?item.bonus:item.info(tier),-92,11,12,cream,'left');
     ctx.restore();
-  }else if(b.slow>.55&&b.messageTime<=0){
+  }else if(b.slow>.55&&b.messageTime<=0&&b.diveRate===1){
     const y=H-(small?82:135)*scale;
     label('TIME SLOW',W/2,y,13*scale,sky,'center',true);
   }
@@ -568,6 +576,117 @@ function drawMark(m){
   if(locked)ring(0,0,m.r*m.left/.57,'#ff878b',2);
   ctx.restore();
 }
+// Distant stars stream past the player while sparks curl in toward the weapon.
+function drawEnergy(b){
+  const p=b.player,t=b.time,tone=b.cast||b.focus?b.arm.color:sky;
+  if(b.diveRate===1)return;
+  ctx.save();ctx.translate(p.x,p.y);
+  glow(0,0,112,tone,.35);
+  if(!reduced){
+    const outer=Math.hypot(b.w,b.h)*.54;
+    for(let i=0;i<100;i++){
+      const k=(i*.619+b.zoom*.51+t*.37)%1,a=i*2.4;
+      const r=(.16+.84*k*k)*outer;
+      ctx.globalAlpha=Math.sin(k*Math.PI)*.47;
+      ctx.save();ctx.rotate(a);
+      rect(r,0,4+54*k*k,i%4===0?2:1,i%3?tone:ice);
+      ctx.restore();
+    }
+    for(let i=0;i<60;i++){
+      const k=(i*.38197+t*1.6)%1,r=30+205*(1-k)**2;
+      const a=(i%3)*turn/3+k*2.6+t*1.8;
+      const x=r*Math.cos(a),y=r*Math.sin(a);
+      ctx.globalAlpha=.8*Math.sin(k*Math.PI);
+      if(i%13===0)glint(x,y,6,tone);
+      else rect(x,y,2+k*3,2+k*3,i%3?tone:ice);
+    }
+  }
+  ctx.restore();
+}
+function drawAbility(b){
+  const c=b.cast;
+  if(!c)return;
+  const p=b.player,t=c.duration-c.left,color=b.arm.color;
+  const spin=reduced?0:t;
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.globalAlpha=Math.min(1,.35+t*6,.35+c.left*6);
+  if(c.key==='aegis'){
+    const r=83;
+    glow(0,0,r*1.48,mint,.4);
+    ctx.rotate(spin*.6);
+    ctx.beginPath();
+    for(let i=0;i<8;i++)ctx.lineTo(r*Math.cos(i*turn/8),r*Math.sin(i*turn/8));
+    ctx.closePath();ctx.fillStyle='#50ffdc18';ctx.fill();
+    ctx.strokeStyle=teal;ctx.lineWidth=7;ctx.stroke();
+    ctx.strokeStyle=ice;ctx.lineWidth=2;ctx.stroke();
+    ring(0,0,r-13,mint,1.5);
+    for(let i=0;i<8;i++){
+      ctx.rotate(turn/8);
+      const full=c.stored>i;
+      ctx.save();ctx.translate(r,0);ctx.rotate(turn/8);
+      if(full)glow(0,0,31,gold,.85);
+      rect(-7,-7,14,14,ink);rect(-5,-5,10,10,full?gold:mint);rect(-3,-3,6,6,full?cream:deep);
+      ctx.restore();
+    }
+  }else if(c.key==='beam'){
+    ctx.rotate(c.angle);
+    const fill=ctx.createLinearGradient(0,-25,0,25);
+    fill.addColorStop(0,'#9a4dff00');fill.addColorStop(.5,'#c89affdf');fill.addColorStop(1,'#9a4dff00');
+    ctx.fillStyle=fill;ctx.fillRect(0,-25,680,50);
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(0,0);
+      for(let i=1;i<=32;i++){
+        const x=680*i/32;
+        ctx.lineTo(x,side*(7+10*Math.sin(3.72*i+spin*27+side)));
+      }
+      ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+    }
+    rect(0,-2,680,4,ice);
+    for(let i=0;i<6;i++)glint(30+(i*111+spin*522)%648,0,10,lilac);
+    glow(59,0,67,lilac,.75);
+  }else if(c.key==='vortex'){
+    ctx.rotate(spin*5);
+    for(let i=0;i<5;i++){
+      ctx.rotate(turn/5);
+      for(let j=0;j<23;j++){
+        const k=j/23,r=133+158*k*k,a=-k*1.04;
+        rect(r*Math.cos(a),r*Math.sin(a),7-5*k,5-3*k,j<6?cream:color);
+      }
+      ctx.beginPath();ctx.arc(0,0,133,-1,0);ctx.lineWidth=17;ctx.strokeStyle='#ff86394b';ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle=gold;ctx.stroke();
+      glow(133,0,56,flame,.66);
+      stamp(weaponArt(2,b.tier),133,0,1.08,spin*9);
+    }
+  }else if(c.key==='rain'){
+    ctx.save();ctx.rotate(-.64);
+    for(let i=0;i<5;i++){
+      const r=64+3*Math.sin(spin*6+i);
+      glow(0,-r,20,gold,.6);
+      rect(-1,-r-5,2,15,cream);
+      for(let j=0;j<3;j++)rect(-1-2*j,-r-9+3*j,3+4*j,3,gold);
+      ctx.rotate(.32);
+    }
+    ctx.restore();
+    for(const f of c.targets){
+      if(f.hp<=0)continue;
+      const x=f.x-p.x,y=f.y-p.y;
+      ctx.save();ctx.translate(x,y);
+      const radius=f.r+13;
+      ctx.beginPath();ctx.ellipse(0,7,radius,radius*.65,0,0,turn);
+      ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke();
+      for(let i=-1;i<=1;i++){
+        const k=reduced?.79:(t/.45+.95+i*.09)%1;
+        ctx.save();ctx.translate(i*18+29*(1-k),-200*(1-k*k));ctx.rotate(.15);
+        ctx.globalAlpha*=Math.min(1,k*2);
+        rect(-3,-43,6,44,'#ffe26462');rect(-1,-36,2,34,cream);
+        for(let j=0;j<3;j++)rect(-2-2*j,-3-3*j,4+4*j,3,gold);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function battleScene(b,stick){
   const t=b.time, camera=b.camera;
   const shake=reduced?0:b.shake*gScale;
@@ -579,7 +698,7 @@ function battleScene(b,stick){
   ctx.fillStyle=b.slow>.5||b.focus>.12?'#05163983':'#06071f53';ctx.fillRect(0,0,W,H);
   shadeEdges(.87);
   const light=ctx.createRadialGradient(cx,cy,.16*U,cx,cy,.87*U);
-  light.addColorStop(0,b.theme.color+'00');light.addColorStop(1,b.theme.color+'16');
+  light.addColorStop(0,lilac+'00');light.addColorStop(1,lilac+'10');
   ctx.fillStyle=light;ctx.fillRect(0,0,W,H);
   diveStars(t,b.zoom,ox,oy,b.reef.chart,b.theme);
   const danger=b.tentacles;
@@ -589,6 +708,7 @@ function battleScene(b,stick){
     ctx.globalAlpha=danger.tint;ctx.fillStyle=fog;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
   }
   ctx.save();ctx.translate(x,y);ctx.scale(gScale,gScale);
+  drawEnergy(b);
   for(const arm of danger.arms)drawArm(b,arm);
   for(const g of b.drops){
     const px=g.x,py=g.y+Math.sin(t*5+g.x)*3;
@@ -610,6 +730,7 @@ function battleScene(b,stick){
     stamp(icon(g.heal?'heart':'gem'),px,py,g.heal?1.07:g.value===2?1.12:.87);
   }
   drawEffects(b,true);
+  drawAbility(b);
   if(b.mark)drawMark(b.mark);
   for(const f of b.foes)if(f.wake>0)drawEnemy(f,t);
   for(const f of b.foes)if(f.wake<=0)drawEnemy(f,t);

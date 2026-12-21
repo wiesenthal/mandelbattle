@@ -31,8 +31,8 @@ const root=path.resolve(__dirname,'../..');
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(()=>battle.time),t);
     await page.getByRole('button',{name:'Resume'}).tap();
-    await page.tap('#nova');
-    assert.ok(await page.evaluate(()=>battle.novaCD>0));
+    await page.tap('#ability');
+    assert.ok(await page.evaluate(()=>battle.abilityCD>0&&battle.cast?.key==='beam'&&battle.diveRate===4));
     await page.waitForTimeout(160);
     await page.screenshot({path:path.join(root,'build/mandelbattle/portrait.png')});
     if(await page.evaluate(()=>mode==='draft')){
@@ -49,6 +49,6 @@ const root=path.resolve(__dirname,'../..');
     assert.deepEqual(await page.evaluate(()=>[...sound.off]),['fire']);
     assert.equal(await page.locator('#weaponName').textContent(),'Storm Lance');
     assert.deepEqual(errors,[]);
-    console.log('PASS WebKit touch Lancer lock, charge, dash, pause, Nova, rotation and saved mix');
+    console.log('PASS WebKit touch Lancer lock, charge, dash, pause, Beam, rotation and saved mix');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

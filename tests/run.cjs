@@ -33,11 +33,12 @@ fs.mkdirSync(out,{recursive:true});
     await page.waitForFunction(()=>field.ready);
     await page.mouse.move(1220,750);
     await page.keyboard.press('Digit'+(choice+1));
+    await page.waitForTimeout(400);
     await shot('title');
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(800);
     await page.keyboard.press('Enter');
     log('start');
-    let keys=[],aiming=false,charging=false,prev=0,time=-10,lastDash=-4,lastNova=-7,home=Math.PI;
+    let keys=[],aiming=false,charging=false,prev=0,time=-10,lastDash=-4,lastCast=-7,home=Math.PI;
     const until=Date.now()+160000*goal;
     while(Date.now()<until){
       const v=await page.evaluate(()=>{
@@ -54,7 +55,7 @@ fs.mkdirSync(out,{recursive:true});
         const danger=b.bullets.find(s=>dist(s,p)<145&&Math.cos(towards(s,p)-Math.atan2(s.vy,s.vx))>.78);
         return {open,offscreen,baits:b.baits,marked:b.mark?.left,away:b.mark?towards(b.mark,p):null,danger:danger?towards(p,danger):null,led:b.foes.some(f=>f.type==='hunter'&&f.wind>0),stage:b.stageDepth,gear:b.gear,theme:b.theme.name,bosses:b.bosses,parries:b.parries,flanks:b.flanks,wave:b.waveNumber,guard:boss?.open===0&&boss.wake<=0,focus:b.focus,potions:b.potions,loot:b.lootTime,arrows:b.shots.length,boost:b.boost,wallHits:b.wallHits,mode,seconds:b.time,z:b.depth,hp:p.hp,maxHP:p.hpMax,level:b.level,breaks:b.breaks,kills:b.kills,
           cards:b.choices?.map(u=>u.key),weapon:b.weapon,x:p.x,y:p.y,d,dir,
-          dash:b.dashCD,nova:b.novaCD,boss:boss?.hp,bossDir:boss?towards(p,boss):null,
+          dash:b.dashCD,ability:b.abilityCD,boss:boss?.hp,bossDir:boss?towards(p,boss):null,
           bossGap:boss?dist(p,boss):null,flight:b.dashTime>0,blade:b.attack?.id,
           wind:b.foes.some(f=>f.charge&&f.wind>0),enemies:b.foes.length,shots:b.bullets.length};
       });
@@ -146,9 +147,9 @@ fs.mkdirSync(out,{recursive:true});
       if(parry||!v.marked&&t-lastDash>2.2&&!v.dash&&t>2.2&&v.d<270&&keys.length&&v.open[direction]>255&&v.open[direction]<450){
         await page.keyboard.press('Space');lastDash=t;
         if(v.z>60&&v.breaks>1&&!shots.has('dash')){await page.waitForTimeout(132);await shot('dash')}
-      }else if(!v.nova&&t>5&&t-lastNova>9&&(v.enemies>=3||v.shots>3||v.boss)){
-        await page.keyboard.press('e');lastNova=t;
-        if(!shots.has('nova')){await page.waitForTimeout(155);await shot('nova')}
+      }else if(!v.ability&&t>5&&t-lastCast>7&&(v.enemies>=3||v.shots>3||v.boss)){
+        await page.keyboard.press('e');lastCast=t;
+        if(!shots.has('ability')){await page.waitForTimeout(155);await shot('ability')}
       }
       await page.waitForTimeout(83);
     }

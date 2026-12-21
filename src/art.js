@@ -477,7 +477,30 @@ function icon(name){
       for(let j=-1;j<2;j++)b(mint,-10+(j===0?0:3),j*4,7,2);
       p(mint,-3,-8,3,-8,11,0,3,8,-3,8,4,0);
       p(ice,-1,-8,3,-8,11,0,5,0);
-    }else if(name==='nova'){
+    }else if(name==='aegis'){
+      p(mint,0,-10,10,-7,9,3,0,11,-9,3,-10,-7);
+      p(deep,0,-7,7,-5,6,2,0,8,-6,2,-7,-5);
+      p(teal,0,-7,7,-5,6,2,0,8);
+      p(cream,0,-6,2,-2,5,0,2,1,0,6,-2,1,-5,0,-2,-2);
+    }else if(name==='beam'){
+      p(lilac,0,-10,10,-10,2,-3,9,-3,-7,11,-3,2,-10,2);
+      p(ice,1,-8,5,-8,-3,0,2,0,-4,6,-1,0,-6,0);
+      b(sky,-9,-7,5,2);b(sky,-8,-9,2,6);b(cream,5,6,5,2);b(cream,6,4,2,6);
+    }else if(name==='vortex'){
+      o(flame,0,0,10);o(wine,0,0,8);
+      for(const side of [-1,1]){
+        const path=[-10,-3,-4,-9,6,-8,8,-5,1,-6,-4,-3,-5,3];
+        p(gold,...path.map(n=>n*side));
+      }
+      o(cream,0,0,3);o(flame,0,0,1);
+    }else if(name==='rain'){
+      for(const x of [-7,0,7]){
+        const y=x===0?2:-3;
+        b(gold,x-1,-7+y,2,12);b(cream,x,-7+y,1,9);
+        p(gold,x-3,1+y,x,9+y,x+3,1+y);
+        p(cream,x-3,-8+y,x,-6+y,x+3,-8+y,x,0+y);
+      }
+    }else if(name==='energy'){
       mirror(()=>{
         p(gold,0,-10,3,-3,8,-6,5,0,10,1,4,3,6,8,2,5,0,11);
         p(cream,0,-7,2,-1,7,1,2,2,0,6);

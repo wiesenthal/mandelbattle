@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const src=['coast','tentacles','realms','battle'].map(id=>fs.readFileSync(path.join(__dirname,'../src',id+'.js'),'utf8'));
-const {Battle,Coast,dist,along,localChart,themeAt,weaponInfo}=vm.runInNewContext(src.join('\n')+';({Battle,Coast,dist,along,localChart,themeAt,weaponInfo})');
+const {Battle,Coast,dist,along,localChart,themeAt,weaponInfo,terrainPalette}=vm.runInNewContext(src.join('\n')+';({Battle,Coast,dist,along,localChart,themeAt,weaponInfo,terrainPalette})');
 function arena(w=1264,h=790,id=0){
   let seed=814;
   const b=new Battle(w,h,id,()=>{},()=>((seed=Math.imul(seed,16807)>>>0)/4294967296));
@@ -29,7 +29,7 @@ test('the whole set fits at zero depth and the dive accelerates',()=>{
     step(b,600);
     const depth=b.depth;
     step(b,600);assert.ok(b.depth-depth>depth);
-    assert.ok(b.speed>14);
+    assert.ok(b.baseSpeed>15);
   }
 });
 test('100 m doubles the distance to the spiral and a gem about the stationary knight',()=>{
@@ -70,7 +70,7 @@ test('the Spiral King can close a distant gap against the fastest zoom',()=>{
   king.cd=10;king.speed=62;
   assert.equal(b.speed,29);
   step(b,120,{boost:true});
-  assert.equal(b.speed,58);assert.ok(b.zoom>8.54);
+  assert.equal(b.speed,87);assert.ok(b.zoom>8.84);
   assert.ok(dist(p,king)<402);
 });
 test('running into the bright wall takes two hearts, throws the knight back, then allows steering',()=>{
@@ -205,11 +205,11 @@ test('each monster emerges from solid terrain and cannot hit or be hit until it 
   }
   step(b,183);assert.ok(b.nearest(b.player,500));
 });
-test('holding slows the dive and releasing unleashes each weapon’s finisher',()=>{
+test('charging accelerates the dive and releasing unleashes each weapon’s finisher',()=>{
   for(let i=0;i<4;i++){
     const b=arena(1264,790,i);
     step(b,85,{attack:true,aim:0});
-    assert.ok(b.depth<5);
+    assert.ok(b.depth>43&&b.depth<46);
     step(b,1);
     assert.equal(b.attack.charged,true);
     assert.equal(b.attack.id,i);
@@ -217,10 +217,16 @@ test('holding slows the dive and releasing unleashes each weapon’s finisher',(
     if(i===3)assert.equal(b.shots.length,7);
   }
 });
-test('Nova clears bullets, grants slow motion and enforces its cooldown',()=>{
-  const b=arena();b.bullets.push(along(b.player,0,70));
-  b.nova();assert.equal(b.bullets.length,0);assert.ok(b.slow>1);
-  const cd=b.novaCD;step(b,10);b.nova();assert.ok(b.novaCD<cd);
+test('Aegis stores shots, blocks enemy damage, then fires once and enforces its cooldown',()=>{
+  const b=arena(),p=b.player;
+  b.bullets.push({...along(p,0,70),vx:0,vy:0,life:2});
+  b.activate();step(b,1);assert.equal(b.bullets.length,0);assert.equal(b.cast.stored,1);
+  const cd=b.abilityCD;step(b,60);b.activate();assert.ok(b.abilityCD<cd);
+  assert.equal(b.cast.stored,1);b.hurt();assert.equal(p.hp,6);b.hurt(true);assert.equal(p.hp,4);
+  step(b,150);
+  const f=b.spawn('ram',along(p,Math.PI/2,200),0);
+  step(b,6);assert.equal(b.cast,null);assert.equal(f.hp,f.max-60);
+  assert.ok(f.dy>0);
 });
 test('gems lead to distinct upgrades and the world freezes until a selection',()=>{
   const b=arena();
@@ -231,14 +237,14 @@ test('gems lead to distinct upgrades and the world freezes until a selection',()
   b.choose(0);assert.equal(b.stats[b.choices[0].key],1);
   assert.equal(b.state,'play');
 });
-test('holding Dive doubles the instantaneous speed without moving the zoom target',()=>{
+test('holding Dive triples the instantaneous speed without moving the zoom target',()=>{
   const b=arena(),start=plane(b);
   b.step(.01,{boost:true});
-  assert.equal(b.depth,.3);
+  assert.ok(Math.abs(b.depth-.45)<1e-9);
   step(b,140,{boost:true});
-  assert.ok(b.speed>31&&b.depth>35);
+  assert.ok(b.speed>47&&b.depth>53);
   const speed=b.speed;
-  step(b,1);assert.ok(Math.abs(b.speed-speed/2)<.01);
+  step(b,1);assert.ok(Math.abs(b.speed-speed/3)<.01);
   assert.ok(dist(start,plane(b))<1e-12);
   b.burst=1.25;step(b,1);assert.ok(b.boost);
   step(b,152);assert.ok(!b.boost);
@@ -383,14 +389,16 @@ test('parrying a charging ram interrupts its rush',()=>{
   f.rush=.35;f.dir=-Math.PI/2;b.dash(Math.PI/2);step(b,8);
   assert.equal(f.rush,0);assert.equal(b.parries,1);assert.equal(b.player.hp,6);
 });
-test('unclaimed bags expire but Nova can retrieve loot before it disappears',()=>{
+test('unclaimed bags expire but each class ability can retrieve loot before it disappears',()=>{
   const b=arena(),f=along(b.player,0,240);
   b.dropTreasure(f,false);
   for(let j=0;j<710;j++)b.collect(.01);
   assert.equal(b.drops.length,0);assert.equal(Math.max(...b.gear),0);
-  b.dropTreasure(f,false);b.nova();
-  for(let j=0;j<80;j++)b.collect(.01);
-  assert.equal(Math.max(...b.gear),1);
+  for(let id=0;id<4;id++){
+    const run=arena(1264,790,id);
+    run.dropTreasure(f,false);run.activate();step(run,80);
+    assert.equal(run.tier,2);
+  }
 });
 test('a hunter locks its aim and sends three needles down the telegraphed lane',()=>{
   const b=arena(),f=b.spawn('hunter',along(b.player,Math.PI/2,290),0);
@@ -574,5 +582,103 @@ test('collecting an accessory during a weapon upgrade keeps the new perk visible
     b.lootTime=0;
     b.drops.push({...b.player,life:7,slot:1,value:0});b.collect(.01);
     assert.equal(b.lootSlot,1);
+  }
+});
+
+test('the Lancer can aim a continuous beam past a guard and sweep to another target',()=>{
+  const b=arena(1264,790,1),p=b.player;
+  const first=b.spawn('king',along(p,0,170),0);
+  const second=b.spawn('mage',along(p,0,470),0);
+  const side=b.spawn('ram',along(p,Math.PI/2,200),0);
+  b.activate();b.abilityStep(.2,0);
+  assert.ok(first.open>0&&first.hp<first.max);
+  assert.equal(second.hp,second.max-15);assert.equal(side.hp,side.max);
+  b.abilityStep(.2,Math.PI/2);
+  assert.equal(side.hp,side.max-15);assert.equal(second.hp,second.max-15);
+  b.abilityStep(.2,null);assert.equal(b.cast.angle,0);
+});
+test('Vortex pulls into the cutting ring and flings survivors outward',()=>{
+  const b=arena(1264,790,2),p=b.player;
+  const f=b.spawn('ram',along(p,Math.PI/2,300),0);
+  f.hp=f.max=500;f.cd=20;b.attackCD=10;
+  b.activate();step(b,115);
+  assert.ok(dist(p,f)<190);assert.ok(f.hp<500);
+  step(b,90);assert.equal(b.cast,null);
+  const speed=(f.dx*(f.x-p.x)+f.dy*(f.y-p.y))/dist(p,f);
+  assert.ok(speed>500);
+});
+test('Rain pins the five nearest enemies for four waves without stopping ranged attacks',()=>{
+  const b=arena(1264,790,3),p=b.player;
+  const targets=Array.from({length:6},(_,i)=>b.spawn('mage',along(p,Math.PI/2,125+i*65),0));
+  for(const f of targets){f.hp=f.max=300;f.cd=0}
+  b.activate();b.attackCD=10;step(b,90);
+  assert.equal(b.cast.targets.length,5);
+  assert.ok(b.bullets.length>0);
+  assert.ok(Math.abs(targets[0].x-p.x)<1e-8);
+  step(b,126);
+  assert.equal(b.cast,null);
+  assert.deepEqual(targets.map(f=>f.hp),[220,220,220,220,220,300]);
+});
+test('ability zoom is continuous, centered and stops with the effect, even during a slowdown',()=>{
+  for(let id=0;id<4;id++){
+    const b=arena(1264,790,id),start=plane(b),p=b.player;
+    const span=dist(b.reef.origin,p);
+    b.slow=.5;b.activate();
+    step(b,60,{attack:true,boost:true});
+    assert.equal(b.diveRate,4);
+    assert.ok(b.depth>30&&b.depth<31);
+    const z=b.zoom;
+    step(b,30);assert.ok(b.zoom>z+.15);
+    const left=Math.round(b.cast.left*120);
+    step(b,left);
+    assert.equal(b.cast,null);assert.equal(b.diveRate,1);
+    const at=b.zoom;
+    assert.ok(Math.abs(dist(b.reef.origin,p)/span-2**at)<1e-8);
+    step(b,1);assert.ok(b.zoom>at&&b.zoom-at<.002);
+    assert.ok(dist(start,plane(b))<1e-12);
+    b.activate();assert.equal(b.cast,null);
+    const cooldown=b.abilityDelay;
+    b.stats.skill=1;assert.equal(b.abilityDelay,cooldown/1.25);
+  }
+});
+test('releasing Charge while diving falls back to 3×, then to normal without losing depth',()=>{
+  const b=arena(),start=plane(b);
+  b.slow=.34;step(b,12,{boost:true});
+  assert.equal(b.diveRate,3);assert.ok(b.depth>4.5);
+  step(b,90,{attack:true,boost:true});
+  const z=b.depth;
+  assert.equal(b.diveRate,4);assert.ok(z>50&&z<53);
+  step(b,1,{boost:true});
+  assert.equal(b.diveRate,3);assert.ok(b.attack.charged);
+  step(b,12);assert.ok(b.depth>z);assert.equal(b.diveRate,1);
+  assert.ok(dist(start,plane(b))<1e-12);
+});
+test('a contour keeps its palette as it grows while finer details can have new colors',()=>{
+  const n=terrainPalette.length,at=(d,level)=>Coast.colorIndex(d,level,Coast.rim,n);
+  const old=Coast.rim*1.07;
+  assert.equal(at(old,0),0);
+  assert.equal(at(old,16),Math.floor((8-Math.log2(1.07))*20));
+  for(const level of [0,9,16,30,60,400,2200]){
+    for(const d of [.00317,.0123,.4,.00021]){
+      const origin=at(d,level);
+      for(const steps of [1,2,3,7,13,32])assert.equal(at(d*2**(steps/2),level+steps),origin);
+    }
+  }
+  const oldBranch=at(old*256,16),newBranch=at(old,16);
+  assert.ok(terrainPalette[oldBranch][6]>terrainPalette[oldBranch][7]);
+  assert.ok(terrainPalette[newBranch][6]<terrainPalette[newBranch][7]);
+});
+test('Fractal energy names the current skill and preserves its fraction recharged',()=>{
+  for(let id=0;id<4;id++){
+    const b=arena(1264,790,id);
+    b.abilityCD=b.abilityDelay/2;
+    b.random=()=>.51;b.xp=b.goal;b.collect(.01);
+    const item=b.choices.findIndex(u=>u.key==='skill');
+    assert.ok(item>=0);
+    assert.ok(b.choices[item].text.includes(b.ability.name));
+    const before=b.abilityDelay;
+    b.choose(item);
+    assert.equal(b.abilityDelay,before/1.25);
+    assert.equal(b.abilityCD,b.abilityDelay/2);
   }
 });

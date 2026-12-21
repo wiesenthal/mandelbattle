@@ -64,7 +64,14 @@ const Coast = {
     }
     return -1;
   },
-  paint({w,h,x,y,span,unit,chart,limit,rim,colors},pixels,start=0,end=h){
+  // A detail first resolves when its exterior distance spans about one pixel.
+  // Express that distance in the original plane, in log space. Doubling zoom
+  // also doubles d, so a revealed contour keeps its hue across every redraw.
+  colorIndex(d,level,rim,period){
+    const reveal=level*.5-Math.log2(d/rim);
+    return reveal>0&&Number.isFinite(reveal)?Math.floor(reveal*20)%period:0;
+  },
+  paint({w,h,x,y,span,unit,chart,limit,rim,palette,level},pixels,start=0,end=h){
     const step=span/unit,out={iter:0,light:0};
     for(let j=start;j<end;j++){
       const v=y-(j+.5-h/2)*step;
@@ -86,6 +93,7 @@ const Coast = {
           const body=t*.63+l*.56+relief*.54+shade*.32+line*.64;
           const edge=l*.39+hot*.96+relief*.46+shade*.16+line*.29;
           const core=fire*.82+(d<rim?.31:0)+line*.28;
+          const colors=palette.length===1?palette[0]:palette[Coast.colorIndex(d,level,rim,palette.length)];
           red=colors[0]*haze+colors[3]*body+colors[6]*edge+colors[9]*core;
           green=colors[1]*haze+colors[4]*body+colors[7]*edge+colors[10]*core;
           blue=colors[2]*haze+colors[5]*body+colors[8]*edge+colors[11]*core;

@@ -186,7 +186,22 @@ class Sound {
         break;
       case 'dash':n(370,1660,.26,.29,'noise');n(110,680,.23,.128,'triangle');break;
       case 'break':n(250,55,.45,.25,'triangle');n(3060,252,.36,.23,'noise');break;
-      case 'nova':
+      case 'aegis':
+        [330,494,660].forEach((f,i)=>n(f*.8,f,.82,.115,'sine',i*.06));
+        n(180,180,1.8,.12,'triangle');break;
+      case 'absorb':n(520,880,.22,.096,'sine');break;
+      case 'beam':
+        n(110,440,1.6,.14,'triangle');n(440,660,1.55,.1);
+        for(let i=0;i<4;i++)n(2600,720,.44,.185,'noise',i*.37);break;
+      case 'vortex':
+        for(let i=0;i<4;i++){
+          n(400,1600,.46,.2,'noise',i*.37);n(155+i*36,365+i*36,.52,.11,'triangle',i*.37);
+        }
+        break;
+      case 'rain':
+        [880,1108,1318].forEach((f,i)=>n(f,f*.97,.6,.087,'sine',i*.079));break;
+      case 'arrows':n(2750,440,.32,.18,'noise');n(1180,590,.35,.068);break;
+      case 'release':
         n(320,33,.68,.36,'triangle');n(3200,225,.43,.31,'noise');
         [294,440,587,880].forEach((f,i)=>n(f,f*.99,.64,.14,'triangle',i*.05));
         break;
