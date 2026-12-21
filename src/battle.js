@@ -739,7 +739,10 @@ class Battle {
             this.gear[g.extra]++;
             this.potions=Math.min(2,this.potions+1);
           }
-          this.lootSlot=g.slot;this.lootTime=2.7;
+          // A simultaneous accessory still appears in the HUD. Keep the weapon perk readable.
+          if(g.slot===0||this.lootSlot!==0||this.lootTime<=0){
+            this.lootSlot=g.slot;this.lootTime=2.7;
+          }
           this.emit('burst',p,.42,{color:g.slot===0?this.arm.color:treasures[g.slot].color});
           this.signal(g.slot===0?'equip':'loot');
           continue;

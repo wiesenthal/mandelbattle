@@ -564,3 +564,15 @@ test('the first elite still drops a weapon after a boss, without covering a blas
   b.mark=null;b.dropTreasure(b.player,false);b.collect(.01);
   assert.deepEqual([...b.gear],[2,1,1]);
 });
+test('collecting an accessory during a weapon upgrade keeps the new perk visible',()=>{
+  for(const order of [[0,2],[2,0]]){
+    const b=arena(1264,790,3);
+    for(const slot of order)b.drops.push({...b.player,life:7,slot,value:0});
+    b.collect(.01);
+    assert.deepEqual([...b.gear],[1,0,1]);
+    assert.equal(b.lootSlot,0);assert.equal(b.lootTime,2.7);
+    b.lootTime=0;
+    b.drops.push({...b.player,life:7,slot:1,value:0});b.collect(.01);
+    assert.equal(b.lootSlot,1);
+  }
+});
