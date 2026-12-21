@@ -46,7 +46,7 @@ fs.mkdirSync(out,{recursive:true});
     await page.waitForSelector('.card',{timeout:14000});
     await page.waitForTimeout(820);await page.keyboard.press('Digit1');
     await page.waitForTimeout(710);await log('upgrade');
-    await page.keyboard.press('q');await page.waitForTimeout(610);
+    assert.equal(await page.evaluate(()=>battle.weapon),0);await page.waitForTimeout(610);
     await page.keyboard.down('s');await page.keyboard.press('Space');await page.waitForTimeout(175);
     await page.keyboard.up('s');await page.waitForTimeout(520);
     await page.keyboard.press('e');

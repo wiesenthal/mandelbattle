@@ -8,6 +8,7 @@ const {pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'../..');
 const out=path.join(root,'build/mandelbattle',process.env.OUT||'endless');
 const goal=Number(process.env.BOSSES||1);
+const choice=Number(process.env.CLASS||4)-1;
 const viewport={width:1280,height:800};
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
@@ -31,6 +32,7 @@ fs.mkdirSync(out,{recursive:true});
     await page.goto(process.env.SITE||pathToFileURL(process.env.GAME||path.join(root,'output/Mandelbattle/Mandelbattle.html')).href);
     await page.waitForFunction(()=>field.ready);
     await page.mouse.move(1220,750);
+    await page.keyboard.press('Digit'+(choice+1));
     await shot('title');
     await page.waitForTimeout(1200);
     await page.keyboard.press('Enter');
@@ -57,6 +59,7 @@ fs.mkdirSync(out,{recursive:true});
           wind:b.foes.some(f=>f.charge&&f.wind>0),enemies:b.foes.length,shots:b.bullets.length};
       });
       const t=v.seconds;
+      assert.equal(v.weapon,choice,'class changed during the dive');
       if(v.mode==='play'&&v.bosses===goal&&v.z>1100&&v.stage>180&&v.enemies>=3){
         log('continued '+JSON.stringify(v));await shot('region');break;
       }
@@ -84,6 +87,7 @@ fs.mkdirSync(out,{recursive:true});
         await shot('focus');await page.keyboard.up('j');await page.waitForTimeout(90);await shot('cut');
       }
       if(v.loot>0)await shot('loot');
+      if(v.gear[0])await shot('tier'+(v.gear[0]+1));
       if(v.z<prev)throw new Error('lost depth');
       prev=v.z;
       if(v.parries)await shot('parry');
@@ -98,8 +102,6 @@ fs.mkdirSync(out,{recursive:true});
       if(v.bosses&&v.stage>265&&v.enemies>=4&&v.arrows>=2)await shot('battle'+v.bosses);
       if(v.boost&&v.arrows>=3)await shot('boost');
       if(v.z>86&&v.arrows>=3&&v.enemies>3)await shot('bow');
-      const target=v.boss||v.bosses||v.z<190||v.z>=650?3:v.z>=545?0:v.z>=443?1:v.z>=310?2:0;
-      if(v.weapon!==target){await page.keyboard.press('Digit'+(target+1));log('switched to '+target)}
       if(v.wind)await shot('charge');
       if(v.offscreen)await shot(v.boss?'bossBearing':'eliteBearing');
       if(v.boss&&v.bossGap<350&&v.stage>857&&v.shots>=5)await shot('boss'+v.bosses);
@@ -128,7 +130,7 @@ fs.mkdirSync(out,{recursive:true});
         if(Math.abs(Math.sin(angle))>.41)desired.push(Math.sin(angle)<0?'w':'s');
       }
       if(v.z<170||v.z>515&&!v.boss)desired.push('z');
-      if(v.weapon===3&&v.d<500){
+      if(v.d<(choice===0?370:500)){
         const aim=v.d<70?v.dir:v.bossDir??v.dir;
         await page.mouse.move(640+Math.cos(aim)*174,400+Math.sin(aim)*174);
         if(!aiming){await page.mouse.down();aiming=true}
@@ -164,13 +166,17 @@ fs.mkdirSync(out,{recursive:true});
     assert.equal(await page.evaluate(()=>best),final.meters);
     await page.keyboard.press('Enter');
     await page.waitForFunction(()=>mode==='play'&&battle.kills===0&&battle.bosses===0&&battle.gear.every(v=>v===0));
+    assert.equal(await page.evaluate(()=>battle.weapon),choice);
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'End run'}).click();
-    await page.getByRole('button',{name:'Main menu'}).click();
+    await page.getByRole('button',{name:'Change class'}).click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>battle.weapon),(choice+1)%4);
     await page.reload();
     await page.waitForFunction(m=>document.querySelector('#best').textContent===m,final.meters.toLocaleString('en-US')+' m');
     assert.deepEqual(errors,[]);
-    log('PASS: '+goal+' bosses, still playing at '+final.meters+' m, gear kept through wave '+final.wave+', replay, best persists');
+    log('PASS: '+goal+' bosses, still playing at '+final.meters+' m, class and gear kept through wave '+final.wave+', replay, best persists');
   }finally{
     const video=page.video();await page.close();
     fs.writeFileSync(path.join(out,'run.json'),JSON.stringify(pilotLog,null,2));

@@ -4,10 +4,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const src=['coast','tentacles','realms','battle'].map(id=>fs.readFileSync(path.join(__dirname,'../src',id+'.js'),'utf8'));
-const {Battle,Coast,dist,along,localChart,themeAt}=vm.runInNewContext(src.join('\n')+';({Battle,Coast,dist,along,localChart,themeAt})');
-function arena(w=1264,h=790){
+const {Battle,Coast,dist,along,localChart,themeAt,weaponInfo}=vm.runInNewContext(src.join('\n')+';({Battle,Coast,dist,along,localChart,themeAt,weaponInfo})');
+function arena(w=1264,h=790,id=0){
   let seed=814;
-  const b=new Battle(w,h,0,()=>{},()=>((seed=Math.imul(seed,16807)>>>0)/4294967296));
+  const b=new Battle(w,h,id,()=>{},()=>((seed=Math.imul(seed,16807)>>>0)/4294967296));
   for(const body of [b.player,...b.foes])assert.equal(b.reef.contact(body,body.r),null);
   b.foes=[];b.spawnIn=999;
   return b;
@@ -207,7 +207,7 @@ test('each monster emerges from solid terrain and cannot hit or be hit until it 
 });
 test('holding slows the dive and releasing unleashes each weapon’s finisher',()=>{
   for(let i=0;i<4;i++){
-    const b=arena();b.switchTo(i);
+    const b=arena(1264,790,i);
     step(b,85,{attack:true,aim:0});
     assert.ok(b.depth<5);
     step(b,1);
@@ -245,7 +245,7 @@ test('holding Dive doubles the instantaneous speed without moving the zoom targe
 });
 test('all weapons can fire across the movement direction and the bow repeatedly hits at range',()=>{
   for(let id=0;id<4;id++){
-    const b=arena();b.switchTo(id);
+    const b=arena(1264,790,id);
     const y=b.player.y;
     step(b,27,{fire:true,aim:0,y:1});
     assert.ok(b.player.y>y+30);
@@ -253,7 +253,7 @@ test('all weapons can fire across the movement direction and the bow repeatedly 
     assert.ok(b.aiming);
     assert.equal((id===2?b.discs:b.shots)[0].angle,0);
   }
-  const b=arena();b.switchTo(3);
+  const b=arena(1264,790,3);
   const f=b.spawn('king',along(b.player,Math.PI/2,335),0);f.open=2;
   step(b,115,{fire:true,aim:Math.PI/2});
   assert.ok(f.hp<=f.max-2*15);assert.ok(b.volley>=5);
@@ -292,7 +292,7 @@ test('boss volleys differ by region and intensify below half health',()=>{
 });
 test('a boss victory keeps the same point, terrain, enemies, projectiles, tentacles and progress',()=>{
   for(const [w,h] of [[1264,790],[510,1104]]){
-    const b=arena(w,h);b.switchTo(3);b.stats.rapid=2;
+    const b=arena(w,h,3);b.stats.rapid=2;
     b.goal=1e5;
     const site=plane(b),arms=b.tentacles;
     const ordinary=b.spawn('mage',along(b.player,1,95),5);
@@ -313,6 +313,7 @@ test('a boss victory keeps the same point, terrain, enemies, projectiles, tentac
       assert.equal(b.stats.rapid,2);assert.equal(b.weapon,3);
       for(let j=0;j<130;j++)b.collect(.01);
       assert.equal(b.gear.reduce((a,c)=>a+c),2*(i+1));
+      assert.equal(b.tier,i+2);
       assert.ok(dist(site,plane(b))<1e-12);
       assert.equal(b.wallHits,0);
     }
@@ -461,4 +462,105 @@ test('an aiming ring locks to the terrain, can be dodged and breaks enemy armor'
   assert.equal(b.mark,null);assert.equal(p.hp,6);
   assert.ok(f.open>0&&f.hp<f.max);assert.equal(b.baits,1);
   p.vx=0;b.markCD=0;b.bombard(.6);b.bombard(.56);assert.equal(p.hp,4);
+});
+
+test('each run locks class, base stats and the entire weapon upgrade path',()=>{
+  const paths=[
+    ['Knight',6,248,'Riftblade','Tideblade','Mirror Edge','Whirlwind'],
+    ['Lancer',5,260,'Storm Lance','Sky Pike','Thunderfork','Tempest'],
+    ['Dervish',5,282,'Sun Disc','Flare Disc','Twin Suns','Eclipse'],
+    ['Ranger',4,268,'Starbow','Briar Bow','Gale Bow','Comet Bow']
+  ];
+  for(const [id,[role,hp,speed,...names]] of paths.entries()){
+    const b=arena(1264,790,id);
+    assert.equal(Reflect.set(b,'weapon',(id+1)%4),false);
+    assert.deepEqual([b.arm.role,b.player.hpMax,b.arm.speed],[role,hp,speed]);
+    const sounds=[];
+    b.signal=event=>sounds.push(event);
+    for(let tier=1;tier<=6;tier++){
+      assert.equal(b.weapon,id);
+      assert.equal(b.tier,tier);
+      const info=weaponInfo(id,tier);
+      assert.equal(info.name,names[Math.min(tier-1,3)]);
+      assert.equal(info.next,names[Math.min(tier,3)]);
+      assert.equal(b.power,1+.12*(tier-1));
+      if(tier===1){
+        b.zoom=.82;b.waveStep(0);
+        const f=b.foes.find(f=>f.elite);
+        Object.assign(f,{x:b.player.x,y:b.player.y,wake:0});
+        b.hit(f,f.max,0,0,'charged');
+      }else b.dropTreasure(b.player,true);
+      b.collect(.01);
+      assert.equal(b.gear[1]+b.gear[2],tier-1);
+      assert.equal(sounds.filter(c=>c==='equip').length,tier);
+    }
+  }
+});
+test('Knight upgrades extend the sword, reflect enemy shots and spin every other swing',()=>{
+  for(let tier=1;tier<=4;tier++){
+    const b=arena(),p=b.player;
+    b.gear[0]=tier-1;
+    const f=b.spawn('mage',along(p,0,222),0);
+    b.shoot(f,Math.PI,200);
+    Object.assign(b.bullets[0],along(p,0,60));
+    b.strike(0);
+    assert.equal(b.attack.reach,tier===1?118:147.5);
+    assert.equal(b.bullets.length,0);
+    assert.equal(f.hp<f.max,tier>=3);
+    b.strike(0);assert.equal(b.attack.special,tier>=4);
+  }
+});
+test('Lancer upgrades speed up bolts, fork volleys and arc into a second enemy',()=>{
+  for(let tier=1;tier<=4;tier++){
+    const b=arena(1264,790,1),p=b.player;
+    b.gear[0]=tier-1;b.volley=2;b.volleyAt(0);
+    assert.equal(b.reach,tier===1?216:270);
+    assert.equal(b.shots[0].speed,tier===1?940:1175);
+    assert.equal(b.shots.length,tier>=3?3:1);
+    const f=b.spawn('mage',along(p,0,70),0);
+    const g=b.spawn('mage',along(f,Math.PI/2,110),0);
+    b.projectiles(.05,.05);
+    assert.ok(f.hp<f.max);assert.equal(g.hp<g.max,tier>=4);
+  }
+});
+test('Dervish upgrades increase return damage, triple the second toss and shatter frontal guards',()=>{
+  for(let tier=1;tier<=4;tier++){
+    const b=arena(1264,790,2),p=b.player;
+    b.gear[0]=tier-1;
+    b.throwDiscs(0,2);assert.equal(b.discs.length,tier>=3?3:1);
+    const f=b.spawn('ram',along(p,Math.PI,65),0);
+    const g=b.spawn('king',along(p,0,65),0);
+    g.face=0;
+    b.discs=[];
+    for(const at of [f,g]){
+      b.throwDiscs(0,1);
+      Object.assign(b.discs.at(-1),{x:at.x,y:at.y,back:true});
+    }
+    b.projectiles(.001,.001);
+    assert.equal(f.max-f.hp,Math.round(16*b.power*(tier>=2?1.5:1)));
+    assert.equal(g.open>0,tier>=4);
+    assert.equal(b.flanks,0);
+  }
+});
+test('Ranger upgrades pierce two targets and expand both normal and charged fans',()=>{
+  for(let tier=1;tier<=4;tier++){
+    const b=arena(1264,790,3),p=b.player;
+    b.gear[0]=tier-1;
+    const foes=[60,130,200].map(x=>b.spawn('ram',along(p,0,x),0));
+    b.volleyAt(0);
+    for(let i=0;i<28;i++)b.projectiles(.01,.01);
+    assert.equal(foes.filter(f=>f.hp<f.max).length,tier>=2?2:1);
+    b.volleyAt(0);assert.equal(b.shots.length,tier===4?5:tier===3?3:1);
+    b.shots=[];b.strike(0,true);assert.equal(b.shots.length,tier===4?9:7);
+  }
+});
+test('the first elite still drops a weapon after a boss, without covering a blast warning',()=>{
+  const b=arena();
+  b.dropTreasure(b.player,true);b.collect(.01);
+  assert.equal(b.tier,2);
+  b.mark={left:.45};b.announce('Dodge','Run');
+  b.dropTreasure(b.player,false);b.collect(.01);
+  assert.equal(b.tier,3);assert.equal(b.message,'Dodge');
+  b.mark=null;b.dropTreasure(b.player,false);b.collect(.01);
+  assert.deepEqual([...b.gear],[2,1,1]);
 });

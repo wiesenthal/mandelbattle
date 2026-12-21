@@ -6,13 +6,15 @@ const storage={
 };
 let best=storage.get('depth'), selection=clamp(storage.get('weapon')|0,0,arms.length-1);
 let battle=null, mode='menu', stick=null, pointer=null, manual=null, tap=false;
-let lastFrame=0,menuTime=0,previousChoice=-1,blockedUntil=0,runBest=0;
+let lastFrame=0,menuTime=0,previousTier=0,blockedUntil=0,runBest=0;
 const keys=new Set(),touch=matchMedia('(pointer:coarse)').matches;
-let boostFinger=null,chargeFinger=null,chargeAt=0;
+let boostFinger=null,chargeFinger=null;
 const sound=new Sound(!!storage.get('muted'));
+for(const id in soundGroups)if(storage.get('mute.'+id))sound.off.add(id);
 function showSound(){
   $('sound').setAttribute('aria-pressed',String(sound.muted));
   $('sound').setAttribute('aria-label',sound.muted?'Enable sound':'Mute');
+  if($('masterMute'))$('masterMute').textContent=sound.muted?'Enable sound':'Mute sound';
 }
 function toggleSound(){
   sound.toggle();storage.put('muted',Number(sound.muted));showSound();
@@ -25,12 +27,35 @@ function fullscreen(){
   else if(document.webkitFullscreenElement)document.webkitExitFullscreen();
   else document.documentElement.webkitRequestFullscreen?.();
 }
+const classButtons=arms.map((arm,id)=>{
+  const btn=document.createElement('button');
+  btn.style.setProperty('--tone',arm.color);
+  btn.setAttribute('aria-label',arm.role);
+  btn.innerHTML='<small>'+(id+1)+'</small><canvas></canvas><span>'+arm.role+'</span>';
+  const c=btn.querySelector('canvas');
+  c.width=52;c.height=35;
+  c.getContext('2d').drawImage(hero(0,id),-30,-29);
+  btn.onclick=()=>select(id);
+  $('classes').append(btn);
+  return btn;
+});
 function select(id,silent=false){
   selection=(id+arms.length)%arms.length;
-  $('weaponName').textContent=arms[selection].name;
+  const arm=arms[selection];
+  classButtons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(selection===i)));
+  $('profile').style.setProperty('--tone',arm.color);
+  $('weaponName').textContent=arm.name;
   weaponIcon($('chosen'),selection);
+  $('trait').textContent=arm.info;
+  const hp=$('health');
+  hp.setAttribute('aria-label',arm.hearts+' hearts');
+  hp.height=24;hp.width=arm.hearts*23;
+  for(let i=0;i<arm.hearts;i++)hp.getContext('2d').drawImage(icon('heart'),23*i,0);
   storage.put('weapon',selection);
-  if(!silent){sound.start();sound.play('select')}
+  if(!silent){
+    if($('classes').contains(document.activeElement))$('start').focus({preventScroll:true});
+    sound.start();sound.play('select');
+  }
 }
 function resetInput(){
   keys.clear();stick=null;pointer=null;manual=null;tap=false;
@@ -57,8 +82,8 @@ function menu(){
 function start(){
   saveBest();state('play');
   sound.start();sound.play('start');sound.beat=0;
-  runBest=best;previousChoice=-1;
-  battle=new Battle(W/gScale,H/gScale,selection,e=>sound.play(e));
+  runBest=best;previousTier=0;
+  battle=new Battle(W/gScale,H/gScale,selection,(event,source)=>sound.play(event,source));
   updateMoves();
 }
 function panel(value,overline,heading){
@@ -76,36 +101,55 @@ function action(text,fn,primary=false){
 function line(art,text){
   const el=document.createElement('div');el.className='helpLine';
   const c=document.createElement('canvas'),d=document.createElement('div');
-  if(typeof art==='number')weaponIcon(c,art);else setIcon(c,icon(art));
+  if(typeof art==='number')weaponIcon(c,art,battle?.tier);else setIcon(c,icon(art));
   d.innerHTML=text;el.append(c,d);$('content').append(el);
 }
 function help(){
   panel('help','Mandelbattle','How to play');
   line('skull','<b>Follow one endless coastline.</b> Every three waves bring a boss. The colors change as you dive.');
-  line(selection,touch?'<b>Drag to move.</b> Hold a second finger on a target to fire. Hold Switch to charge, then release at gold.':'<b>Move with WASD.</b> Hold click to shoot toward your cursor. Hold J to aim in slow motion. Release at gold for a finisher.');
+  line(selection,'<b>Choose one class per run.</b> Your '+arms[selection].role+' starts with the '+arms[selection].name+'. Collect weapons from elites and bosses to upgrade it.');
+  line('blade',touch?'<b>Drag to move.</b> Hold another finger on a target to fire. Hold Charge, then release at gold.':'<b>Move with WASD.</b> Hold click to fire. Hold Q or J to aim in slow motion. Release at gold for a finisher.');
   line('guard','<b>Blue arcs block frontal hits.</b> Flank the shield or break it with a charged attack. Strike during the gold opening for extra damage.');
   line('skull','<b>Red rings hit both sides.</b> Change direction when the ring locks. Lure enemies into it to break their guards. Rings and charging enemies cost two hearts.');
-  line('dive',(touch?'<b>Hold Dive':'<b>Hold Z or scroll up')+' to zoom twice as fast.</b> Your knight stays at the center.');
+  line('dive',(touch?'<b>Hold Dive':'<b>Hold Z or scroll up')+' to zoom twice as fast.</b> You stay at the center.');
   line('dash','<b>Dash into an incoming shot or charge</b> '+(touch?'':'with Space or Shift ')+'to parry. Your counter deals extra damage and recharges Dash sooner.');
   line('shield','<b>Walls cost two hearts.</b> Slam enemies into them. Tentacles in deep space grab and throw you. Dash to escape the throw. Follow the gold arrows back.');
   line('nova','<b>Nova</b> clears nearby shots and slows time. '+(touch?'':'Press E or right-click.'));
   line('bag','<b>Hunt crowned enemies.</b> Get close or use Nova to claim loot before it fades. Boss bags refill a potion. '+(touch?'Tap Heal':'Press R')+' to recover two hearts.');
-  line('gem','<b>Collect gems for upgrades.</b> '+(touch?'Tap Switch':'Press Q or 1–4')+' to change weapons. Your weapon auto-attacks when you stop aiming.');
+  line('gem','<b>Collect gems for upgrades.</b> You attack automatically when you stop aiming.');
   action('Got it',menu,true);
 }
 function pause(){
   if(mode!=='play')return;
   saveBest();
   panel('paused',battle.theme.name+'  /  '+bestDepth(battle),'Paused');
-  const arm=arms[battle.weapon];
-  line(battle.weapon,'<b>'+arm.name+'</b><br>'+arm.info);
-  for(let i=0;i<battle.gear.length;i++){
+  const arm=battle.arm,weapon=weaponInfo(battle.weapon,battle.tier);
+  line(battle.weapon,'<b>'+arm.role+' · '+weapon.name+' T'+battle.tier+'</b><br>'+arm.info);
+  const bonuses=arm.tiers.slice(0,battle.tier-1).map(pair=>pair[1]);
+  if(bonuses.length)bonuses.unshift('+'+12*battle.gear[0]+'% damage');
+  if(bonuses.length)$('content').insertAdjacentHTML('beforeend','<p class="perks">'+bonuses.join(' · ')+'</p>');
+  line('bag','<b>Next · '+weapon.next+' T'+(battle.tier+1)+'</b><br>'+weapon.perk);
+  for(let i=1;i<battle.gear.length;i++){
     const tier=battle.gear[i],item=treasures[i];
     if(tier)line(item.art,'<b>'+item.name+' '+tier+'</b><br>'+item.info(tier));
   }
-  $('content').insertAdjacentHTML('beforeend','<p>'+(touch?'Dash through shots to parry. Hold Switch to break a guard.':'Dash through shots to parry. Hold J to break a guard. Attack when it turns gold. Z speeds up the dive. R heals.')+'</p>');
+  const mix=document.createElement('div');
+  mix.id='mix';mix.setAttribute('role','group');mix.setAttribute('aria-label','Sound effects');
+  for(const [key,name] of Object.entries(soundGroups)){
+    const button=document.createElement('button');
+    button.textContent=name;
+    button.setAttribute('aria-pressed',String(!sound.off.has(key)));
+    button.onclick=()=>{
+      if(sound.off.has(key))sound.off.delete(key);else sound.off.add(key);
+      storage.put('mute.'+key,Number(sound.off.has(key)));
+      button.setAttribute('aria-pressed',String(!sound.off.has(key)));
+    };
+    mix.append(button);
+  }
+  $('content').insertAdjacentHTML('beforeend','<div class="mixTitle">Sound</div>');
+  $('content').append(mix);
   action('Resume',resume,true);
-  const s=action(sound.muted?'Enable sound':'Mute sound',()=>{toggleSound();s.textContent=sound.muted?'Enable sound':'Mute sound'});
+  action(sound.muted?'Enable sound':'Mute sound',toggleSound).id='masterMute';
   action('End run',finishRun);
 }
 function resume(){
@@ -120,7 +164,9 @@ function finishRun(){
     b.state==='lost'?'You fell at '+bestDepth(b):'Run ended');
   $('content').innerHTML='<div class="score">'+
     [[bestDepth(b),'Depth'],[b.kills,'Slain'],[b.bosses,'Bosses']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+'</div><p>Level '+b.level+'  •  '+b.parries+' parries  •  '+b.breaks+' wall crashes</p>';
-  action('Play again',start,true);action('Main menu',menu);
+  const weapon=weaponInfo(b.weapon,b.tier);
+  line(b.weapon,'<b>'+b.arm.role+' · '+weapon.name+' T'+b.tier+'</b>');
+  action('Retry '+b.arm.role,start,true);action('Change class',menu);
 }
 function bestDepth(b){return Math.floor(b.depth).toLocaleString('en-US')+' m'}
 function levelUp(){
@@ -148,11 +194,14 @@ function updateMoves(){
   if($('stock').textContent!==stock)$('stock').textContent=stock;
   $('heal').disabled=b.potions===0||b.player.hp>=b.player.hpMax;
   $('boost').classList.toggle('active',b.boost);
-  if(previousChoice!==b.weapon){
-    previousChoice=b.weapon;
-    $('weaponLabel').textContent=arms[b.weapon].name;
-    $('swap').style.setProperty('--tone',arms[b.weapon].color);
-    weaponIcon($('swap').querySelector('canvas'),b.weapon);
+  if(previousTier!==b.tier){
+    previousTier=b.tier;
+    const weapon=weaponInfo(b.weapon,b.tier);
+    $('weaponLabel').textContent=weapon.name;
+    $('tier').textContent='T'+b.tier;
+    $('charge').setAttribute('aria-label','Charge '+weapon.name+' tier '+b.tier);
+    $('charge').style.setProperty('--tone',b.arm.color);
+    weaponIcon($('charge').querySelector('canvas'),b.weapon,b.tier);
   }
   for(const [name,cd,delay] of [['dash',b.dashCD,b.dashDelay],['nova',b.novaCD,b.novaDelay]]){
     const el=$(name),text=cd>.04?(cd<1?cd.toFixed(1):Math.ceil(cd))+'s':'';
@@ -166,7 +215,7 @@ function control(){
   const x=stick?stick.dx:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
   const y=stick?stick.dy:held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
   const aim=pointer?Math.atan2(pointer.y-H/2,pointer.x-W/2):null;
-  return {x,y,aim,attack:keys.has('KeyJ')||chargeFinger!==null,fire:manual!==null||tap,
+  return {x,y,aim,attack:keys.has('KeyJ')||keys.has('KeyQ')||chargeFinger!==null,fire:manual!==null||tap,
     boost:keys.has('KeyZ')||boostFinger!==null};
 }
 function dash(){
@@ -176,23 +225,20 @@ function dash(){
   const angle=Math.hypot(x,y)>.05?Math.atan2(y,x):aim??(nearest?towards(p,nearest):p.dir);
   battle.dash(angle);
 }
-function swap(){if(mode==='play')battle.switchTo(battle.weapon+1)}
 function nova(){if(mode==='play')battle.nova()}
 $('start').onclick=start;
 $('pause').onclick=pause;
 $('full').onclick=fullscreen;
 $('sound').onclick=toggleSound;
 $('help').onclick=help;
-$('prev').onclick=()=>select(selection-1);
-$('next').onclick=$('loadout').onclick=()=>select(selection+1);
 $('dash').onclick=dash;$('nova').onclick=nova;
 $('heal').onclick=()=>{if(mode==='play')battle.potion()};
-$('swap').onpointerdown=e=>{
-  if(e.pointerType!=='touch')return;
-  e.preventDefault();chargeFinger=e.pointerId;chargeAt=performance.now();
-  $('swap').setPointerCapture(e.pointerId);
+$('charge').onpointerdown=e=>{
+  if(mode!=='play')return;
+  e.preventDefault();chargeFinger=e.pointerId;
+  if(manual===null)pointer=null;
+  $('charge').setPointerCapture(e.pointerId);
 };
-$('swap').onclick=e=>{if(e.pointerType!=='touch'&&!touch)swap()};
 $('boost').onpointerdown=e=>{
   if(mode!=='play')return;
   e.preventDefault();boostFinger=e.pointerId;
@@ -206,7 +252,7 @@ screenCanvas.addEventListener('wheel',e=>{
 if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen&&!window.webkit?.messageHandlers?.fullscreen)$('full').hidden=true;
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey)return;
-  const k=e.code,number=Number(k.slice(-1))-1;
+  const k=e.code,number=/^(Digit|Numpad)[1-4]$/.test(k)?Number(k.slice(-1))-1:-1;
   if(k==='Tab')return;
   if(k==='Enter'&&document.activeElement?.tagName==='BUTTON')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(k))e.preventDefault();
@@ -217,7 +263,7 @@ window.addEventListener('keydown',e=>{
   else if(mode==='menu'){
     if(ok)start();
     else if(k==='ArrowLeft'||k==='KeyA')select(selection-1);
-    else if(k==='ArrowRight'||k==='KeyD'||k==='KeyQ')select(selection+1);
+    else if(k==='ArrowRight'||k==='KeyD')select(selection+1);
     else if(k==='KeyH'||k==='Slash')help();
     else if(number>=0&&number<arms.length)select(number);
   }else if(mode==='help'&&(ok||k==='Escape'))menu();
@@ -230,9 +276,7 @@ window.addEventListener('keydown',e=>{
     if(k==='Escape'||k==='KeyP')pause();
     else if(k==='Space'||k.startsWith('Shift'))dash();
     else if(k==='KeyE'||k==='KeyK')nova();
-    else if(k==='KeyQ')swap();
     else if(k==='KeyR')battle.potion();
-    else if(number>=0&&number<arms.length)battle.switchTo(number);
   }
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -258,10 +302,7 @@ screenCanvas.addEventListener('pointermove',e=>{
 });
 function release(e){
   if(e.pointerId===boostFinger)boostFinger=null;
-  if(e.pointerId===chargeFinger){
-    chargeFinger=null;
-    if(performance.now()-chargeAt<260&&e.type==='pointerup'){battle.focus=0;swap()}
-  }
+  if(e.pointerId===chargeFinger)chargeFinger=null;
   if(manual===e.pointerId)manual=null;
   if(stick?.id===e.pointerId){
     if(!stick.drag&&e.type==='pointerup')tap=true;

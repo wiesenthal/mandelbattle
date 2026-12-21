@@ -22,7 +22,7 @@ function themeAt(depth){
     ice:weight(1)+weight(4),gold:weight(2)+weight(3)};
 }
 const treasures=[
-  {name:'Ruby fang',art:'fang',color:'#ff817e',info:t=>'+'+t*12+'% weapon damage'},
+  null, // The first slot is the class weapon.
   {name:'Frost guard',art:'guard',color:'#79dfff',info:t=>'Blocks a monster hit every '+guardTime(t)+'s'},
   {name:'Star ring',art:'star',color:'#ffd668',info:t=>t<=4?'Twin side shots every '+ringInterval(t)+' volleys':'Twin shots at '+(75+8*(t-4))+'% every 2 volleys'}
 ];

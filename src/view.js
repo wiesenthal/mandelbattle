@@ -108,8 +108,10 @@ function shadeEdges(alpha){
   ctx.globalAlpha=alpha;ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
 }
 function menuScene(t,id){
-  const dx=portrait?0:.21*W;
-  const x=W/2+dx,y=H*(portrait?.54:.48);
+  const short=H<=550;
+  const top=portrait?document.querySelector('h1').getBoundingClientRect().bottom:0;
+  const bottom=portrait?document.querySelector('.picker').getBoundingClientRect().top:H;
+  const x=W*(portrait?.5:short?.75:.71),y=portrait?(top+bottom)/2:H*.48;
   const z=Coast.previewZoom+3.05+.29*Math.sin(t*.23);
   ctx.fillStyle='#070625';ctx.fillRect(0,0,W,H);
   field.draw(ctx,z,x,y,U,true);
@@ -121,7 +123,7 @@ function menuScene(t,id){
   }
   shadeEdges(1);
   stars(t,1+t*.09,x,y);
-  const s=Math.min(W/(portrait?106:211),H/(portrait?206:154));
+  const s=portrait?Math.min(W/110,(bottom-top)/87):Math.min(W/(short?238:216),H/154);
   const by=y+s*(1+1.7*Math.sin(t*2.6)),bx=x+s*2;
   function foe(type,rx,ry,scale,index){
     const u=x+s*(rx+1.5*Math.sin(t*1.4+rx)),v=y+s*(ry+2*Math.cos(t*2+ry));
@@ -136,14 +138,15 @@ function menuScene(t,id){
   for(let i=0;i<40;i++){
     const a=(i*.618+t*.18)%1;
     const u=bx-s*(5+44*a),v=by+s*(i*13.46%20-8+Math.sin(t*4+7*a)*2);
-    ctx.globalAlpha=1-a;ctx.fillStyle=i%3?mint:ice;ctx.fillRect(u,v,s*.8,s*.8);ctx.globalAlpha=1;
+    ctx.globalAlpha=1-a;ctx.fillStyle=i%3?color:ice;ctx.fillRect(u,v,s*.8,s*.8);ctx.globalAlpha=1;
   }
-  const ang=-.89+.075*Math.sin(t*2.6-.7),wx=bx+14*s,wy=by+3*s;
-  const r=[38,44,17,32][id]*s;
+  const ang=(id===3?-.32:-.89)+.075*Math.sin(t*2.6-.7);
+  const wx=bx+[14,14,20,22][id]*s,wy=by+(id===2?5:3)*s;
+  const scale=s*[1,1,.74,.80][id],r=[38,44,17,32][id]*scale;
   const tx=wx+r*Math.cos(ang),ty=wy+r*Math.sin(ang);
   glow(tx,ty,22*s,color,.5);
-  stamp(knight(Math.floor(t*8)%8),bx,by,s,0);
-  stamp(weaponArt(id),wx,wy,s,id===2?t*2:ang);
+  stamp(hero(Math.floor(t*8)%8,id),bx,by,s,0);
+  stamp(weaponArt(id),wx,wy,scale,id===2?t*2:ang);
   glint(tx,ty,(1+Math.pow(.5+.5*Math.sin(t*3),4)*4.8)*s,ice);
   for(const [u,v] of [[-29,-23],[40,6],[13,29],[-27,16],[5,-35]]){
     glint(x+u*s,y+v*s,(1.6+Math.sin(t*2+u))*s,gold);
@@ -153,14 +156,14 @@ function setIcon(c,im,angle=0,res=24){
   c.width=c.height=res;
   const g=c.getContext('2d');g.translate(res/2,res/2);g.rotate(angle);g.drawImage(im,-im.width/2,-im.height/2);
 }
-function weaponIcon(c,id){
+function weaponIcon(c,id,tier=1){
   c.width=c.height=48;
   const g=c.getContext('2d');g.translate(24,24);
   if(id===3){g.rotate(-Math.PI/4);g.scale(.9,.9);g.translate(-2,0)}
   else if(id!==2){g.rotate(-Math.PI/4);g.scale(id===1?.84:1.14,id===1?1.18:1.22);g.translate(id===1?-10:-14,0)}
   else g.scale(1.13,1.13);
   g.imageSmoothingEnabled=false;
-  g.drawImage(weaponArt(id),-50,-50);
+  g.drawImage(weaponArt(id,tier),-50,-50);
 }
 
 function rect(x,y,w,h,color){
@@ -192,7 +195,7 @@ function drawEffects(b,behind){
     ctx.save();
     ctx.globalAlpha=Math.min(f*2.3,1);
     if(kind==='echo'){
-      ctx.globalAlpha=.52*f;stamp(knight(0),x,y,1.35,0,fx.face<0);
+      ctx.globalAlpha=.52*f;stamp(hero(0,b.weapon),x,y,1.35,0,fx.face<0);
       glow(x,y,48,fx.thrown?'#ee68fc':fx.hot?flame:mint,.9);
     }else if(kind==='pulse'){
       const r=fx.radius*(1-f**3);
@@ -201,7 +204,7 @@ function drawEffects(b,behind){
       ring(x,y,r*.87,color,r*.22);
       glow(x,y,r,color,.87);
     }else if(kind==='bolt'){
-      bolt(fx,fx.to,7,gold);
+      bolt(fx,fx.to,7,color||gold);
     }else if(kind==='number'){
       label(fx.text,x+11*k,y-26-34*k,16+6*f,color);
     }else if(kind==='label'){
@@ -356,11 +359,11 @@ function slash(a,r,k,side,special){
   ctx.restore();
   return a+end*side;
 }
-function drawKnight(b){
+function drawHero(b){
   const p=b.player,t=b.time,a=b.attack;
   const bob=2.5*Math.sin(t*6),s=1.46,flip=p.face<0;
   ctx.save();ctx.translate(p.x,p.y);
-  glow(0,0,76,mint,.23);
+  glow(0,0,76,b.arm.color,.23);
   if(b.dashTime>0)glow(0,0,82,sky,.7);
   if(p.recoil>0){
     glow(0,0,73,flame,.92);
@@ -385,9 +388,10 @@ function drawKnight(b){
     ring(0,0,37+Math.sin(t*15)*2,mint,1.7);
     if(Math.floor(t*14)%2)ctx.globalAlpha=.67;
   }
-  let angle=b.aiming?p.dir:flip?-2.26:-.88;
+  const idle=b.weapon===3?-.32:-.88;
+  let angle=b.aiming?p.dir:flip?-Math.PI-idle:idle;
   const id=a?a.id:b.weapon, w=arms[id],k=a?1-a.left/a.duration:0;
-  let reach=19,extend=1;
+  let reach=id===3?26:19,extend=id===3?.82:1;
   if(a){
     if(id===0){
       angle=slash(a.a,a.reach,k,a.side,a.special);
@@ -413,7 +417,7 @@ function drawKnight(b){
     const tone=ready?gold:arms[b.weapon].color;
     angle=b.focusAngle;
     ctx.save();ctx.rotate(angle);
-    for(let i=64;i<arms[b.weapon].reach;i+=16)rect(i,-2,7,3,tone);
+    for(let i=64;i<b.reach;i+=16)rect(i,-2,7,3,tone);
     ctx.restore();
     ctx.beginPath();
     ctx.arc(0,0,44,-Math.PI/2,progress*turn-Math.PI/2);
@@ -424,12 +428,12 @@ function drawKnight(b){
     }
   }
   const active=a||b.focus>.08||b.aiming;
-  const wx=active?Math.cos(angle)*reach:p.face*20,wy=active?Math.sin(angle)*reach:4+bob;
+  const wx=active?Math.cos(angle)*reach:p.face*(id===3?32:20),wy=active?Math.sin(angle)*reach:4+bob;
   const running=Math.hypot(p.vx,p.vy)>45;
-  stamp(knight(Math.floor(t*(running?15:8))%8),0,bob,s,p.vx*.00052,flip);
+  stamp(hero(Math.floor(t*(running?15:8))%8,id),0,bob,s,p.vx*.00052,flip);
   if(id!==2||!b.discs.length){
     glow(wx+Math.cos(angle)*31,wy+Math.sin(angle)*31,47,w.color,.19);
-    stamp(weaponArt(id),wx,wy,id===2?.98:s*extend,id===2?t*2:angle);
+    stamp(weaponArt(id,b.tier),wx,wy,id===2?.98:s*extend,id===2?t*2:angle);
   }
   ctx.restore();
   for(const o of b.orbits()){
@@ -438,7 +442,7 @@ function drawKnight(b){
   }
   for(const disc of b.discs){
     glow(disc.x,disc.y,54,flame,.51);
-    stamp(weaponArt(2),disc.x,disc.y,1.19,t*16);
+    stamp(weaponArt(2,b.tier),disc.x,disc.y,1.19,t*16);
   }
 }
 // At high dive speeds a charge can carry the boss outside the viewport.
@@ -489,8 +493,8 @@ function hud(b){
     stamp(icon('crown'),100,73,1);
     label(b.bosses,119,74,17,cream,'left',true);
   }
-  for(let i=0;i<3;i++)if(b.gear[i]){
-    const px=15+i*51,py=compact?74:110,item=treasures[i];
+  for(let i=1;i<3;i++)if(b.gear[i]){
+    const px=15+(i-1)*51,py=compact?74:110,item=treasures[i];
     rect(px-15,py-14,30,29,ink);rect(px-14,py-13,28,27,'#292244');
     stamp(icon(item.art),px,py,1.1);
     label(b.gear[i],px+14,py+7,13,item.color,'center',true);
@@ -526,19 +530,21 @@ function hud(b){
     const y=small?H*.72:Math.max(H*.168,top+scale*(b.boss?120:92));
     label(b.message,W/2,y,scale*24,gold);
     const hint=b.message==='Flank the blue shield'
-      ?(touch?'Hold Switch to break it':'Hold J and release at gold to break it'):b.subtitle;
+      ?(touch?'Hold Charge to break it · Win a weapon upgrade':'Hold Q to break it · Win a weapon upgrade'):b.subtitle;
     label(hint,W/2,y+scale*27,Math.min(scale*16,W/27),cream);
     ctx.restore();
   }
-  if(b.lootTime>0&&H>400){
-    const item=treasures[b.lootSlot],tier=b.gear[b.lootSlot];
-    const y=H-Math.max(128,142*scale);
+  if(b.lootTime>0){
+    const weapon=b.lootSlot===0,item=weapon?weaponInfo(b.weapon,b.tier):treasures[b.lootSlot],tier=b.gear[b.lootSlot];
+    const color=weapon?b.arm.color:item.color;
+    const y=H-(small?88:Math.max(128,142*scale));
     ctx.save();ctx.translate(W/2,y);ctx.scale(scale,scale);
     ctx.globalAlpha=Math.min(1,b.lootTime*3);
-    rect(-149,-24,298,50,'#130d2def');rect(-149,-24,3,50,item.color);
-    stamp(icon(item.art),-120,0,1.8);
-    label(item.name+' '+tier,-92,-8,16,item.color,'left');
-    label(item.info(tier),-92,11,12,cream,'left');
+    rect(-149,-24,298,50,'#130d2def');rect(-149,-24,3,50,color);
+    if(weapon)stamp(weaponArt(b.weapon,b.tier),-125,4,.64,-.78);
+    else stamp(icon(item.art),-120,0,1.8);
+    label(item.name+' T'+(weapon?b.tier:tier),-92,-8,16,color,'left');
+    label(weapon?item.bonus:item.info(tier),-92,11,12,cream,'left');
     ctx.restore();
   }else if(b.slow>.55&&b.messageTime<=0){
     const y=H-(small?82:135)*scale;
@@ -587,11 +593,12 @@ function battleScene(b,stick){
   for(const g of b.drops){
     const px=g.x,py=g.y+Math.sin(t*5+g.x)*3;
     if(g.slot!=null){
-      const c=treasures[g.slot].color;
+      const c=g.slot===0?b.arm.color:treasures[g.slot].color;
       glow(px,py,62,c,.7);
       rect(px-7,py-85,14,78,c+'26');rect(px-2,py-66,4,52,c+'9f');
       ring(px,py,23+3*Math.sin(6*t),c,2);
-      stamp(icon('bag'),px,py,1.78);
+      if(g.slot===0)stamp(weaponArt(b.weapon,b.tier+1),px-4,py+4,.85,-.78);
+      else stamp(icon('bag'),px,py,1.78);
       if(!g.pulled){
         ctx.beginPath();ctx.arc(px,py,28,-Math.PI/2,-Math.PI/2+turn*g.life/7);
         ctx.strokeStyle=gold;ctx.lineWidth=3;ctx.stroke();
@@ -633,7 +640,7 @@ function battleScene(b,stick){
     ring(v.x,v.y,6,flame,4);
     rect(v.x-4,v.y-4,8,8,cream);
   }
-  drawKnight(b);
+  drawHero(b);
   if(danger.grip)drawGrip(b);
   if(danger.grip||danger.flight||danger.count)drawBearing(b);
   drawEffects(b,false);

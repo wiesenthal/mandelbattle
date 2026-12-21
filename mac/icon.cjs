@@ -20,7 +20,7 @@ const path=require('node:path');
         g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
         g.drawImage(im,-im.width/2,-im.height/2);g.restore();
       }
-      paste(knight(3),476,632,22);
+      paste(hero(3),476,632,22);
       paste(weaponArt(0),754,763,17,-1.30);
       for(const [x,y] of [[158,329],[656,135],[262,827]]){
         g.fillStyle=gold;g.fillRect(x-11,y-47,22,94);g.fillRect(x-36,y-11,72,22);

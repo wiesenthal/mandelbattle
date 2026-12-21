@@ -49,8 +49,15 @@ function sprite(key,size,draw,outline=1){
   return im;
 }
 
-function knight(frame=0){
-  return sprite('knight'+frame,112,({poly:p,box:b,oval:o})=>{
+const uniforms=[
+  [deep,teal,mint,steel,shade,ice],
+  ['#48217d','#9352df','#deb1ff','#a089d1','#573783','#faf1ff'],
+  ['#952745','#ed5236','#ffbb55','#ec9953','#93334d','#fff4be'],
+  ['#104654','#128060','#a5f483','#c38c48','#70414a','#ffefb4']
+];
+function hero(frame=0,id=0){
+  const [deep,teal,mint,steel,shade,ice]=uniforms[id];
+  return sprite('hero'+id+'-'+frame,112,({poly:p,box:b,oval:o})=>{
     const wave=[0,1,2,1,0,-1,-2,-1][frame];
     // Two ends of a scarf, curling in opposite phases.
     p(deep, -4,1, -19,-6, -30,-4, -40,3+wave, -30,2+wave, -32,5+wave, -24,1,-19,0,-7,7);
@@ -85,6 +92,62 @@ function knight(frame=0){
     p(teal,-11,-2,8,-2,5,1,1,4,-9,1);
     p(mint,-11,-3,8,-3,5,1,-4,1,-10,0);
     b(ice,-8,0,4);
+    if(id===3){
+      // A deep leaf hood, gilded feather and diagonal leather strap.
+      p(ink,-15,-1,-13,-15,-20,-16,-10,-22,3,-22,13,-15,16,-8,12,-7,11,0,2,2,-6,0,-12,4);
+      p(deep,-14,-1,-11,-15,-18,-16,-8,-21,4,-21,13,-13,14,-9,6,-3,-11,2);
+      p(teal,-16,-16,-7,-21,4,-21,14,-12,1,-14,-13,-6,-6,-16);
+      p(mint,-13,-17,-4,-21,4,-21,11,-15,2,-18,-3,-18,-10,-14);
+      p(ink,-6,-7,4,-14,15,-10,11,-1,5,1,-1,-1);
+      p(gold,-11,-2,-4,-11,5,-16,16,-10,6,-13,1,-12,-6,-6);
+      p(cream,2,-14,5,-16,13,-12,6,-14);
+      p('#265058',-4,-4,4,-2,12,-4,10,1,3,2);
+      b(gold,1,-8,4,2);b(cream,3,-8,2,3);b(cream,10,-9,2,3);
+      p(gold,-10,-10,-15,-18,-21,-21,-23,-26,-13,-23,-10,-17,-8,-19,-8,-12);
+      p(cream,-23,-26,-15,-24,-10,-19,-17,-22,-14,-19);
+      b(ink,-13,-12,6,5);b(gold,-12,-11,4,3);b(mint,-11,-11,2,2);
+      p('#8f4934',-5,2,-2,2,6,8,4,10);b(cream,-3,3,2,2);
+      return;
+    }
+    if(id===2){
+      // A wrapped headscarf and a copper sun behind the mask.
+      o(rust,-4,-10,14);o(gold,-4,-10,13);o(wine,-4,-10,11);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        p(gold,-4+13*Math.cos(a-.19),-10+13*Math.sin(a-.19),-4+17*Math.cos(a),-10+17*Math.sin(a),-4+13*Math.cos(a+.19),-10+13*Math.sin(a+.19));
+      }
+      o(ink,1,-10,13,11);o(deep,0,-11,12,10);
+      p(teal,-12,-9,-9,-17,-1,-21,8,-19,13,-13,4,-16,-5,-13,-10,-5);
+      p(mint,-10,-15,-2,-20,6,-19,10,-16,1,-18,-5,-16);
+      p(ink,-4,-10,8,-15,14,-9,10,-1,5,1,-1,-2);
+      p(gold,-11,-8,-4,-10,8,-17,14,-12,13,-9,7,-13,0,-8,-6,-6);
+      b(cream,1,-8,4,3);b(cream,10,-8,2,3);
+      p(teal,-9,-5,4,-3,12,-4,10,1,3,4,-9,0);
+      p(flame,-8,-3,4,-1,10,-2,4,2,-4,0);
+      p(gold,3,-14,7,-20,11,-14,7,-8);
+      p(wine,5,-14,7,-18,9,-14,7,-11);b(ice,6,-16,2,3);
+      o(ink,-9,-6,4);o(gold,-9,-6,3);o(rust,-9,-6,2);b(ice,-10,-7,2,2);
+      return;
+    }
+    if(id===1){
+      // A swept plume and the split horns of a dragon helm.
+      p(deep,-4,-12,-10,-20,-24,-17-wave,-17,-23-wave,-7,-26,4,-22,8,-14);
+      p(teal,-6,-17,-13,-21,-22,-18-wave,-13,-24-wave,-5,-25,4,-21);
+      p(mint,-17,-22-wave,-10,-25,-5,-25,3,-21,-8,-23);
+      p(ice,7,-14,15,-24,13,-13,9,-8);
+      p(shade,-12,-2,-12,-13,-6,-18,4,-19,11,-15,15,-9,10,-2,5,2,-6,0);
+      p(steel,-10,-9,-4,-17,4,-18,11,-14,14,-9,2,-11);
+      p(ice,-4,-14,0,-18,5,-18,12,-13,2,-15);
+      p(ink,-7,-10,8,-8,15,-11,12,-3,6,1,-3,-2);
+      p(mint,-2,-8,5,-6,4,-3,1,-4);b(ice,3,-6,2,2);b(mint,10,-7,2,3);
+      p(ice,5,-18,9,-13,10,-3,7,2,5,-9);
+      p(gold,1,-12,6,-17,8,-12,6,-8);b(ice,5,-14,2,3);
+      p(deep,-5,-12,-13,-15,-18,-23,-19,-11,-14,-2,-8,3,-4,-5);
+      p(teal,-6,-10,-15,-14,-18,-22,-17,-10,-11,-4,-12,-8,-6,0);
+      p(ice,-17,-21,-12,-15,-5,-11,-11,-11,-15,-13);
+      p(gold,-13,-5,-7,-10,-5,-4,-7,2);
+      return;
+    }
     // Enameled helm with a swept gold wing.
     p(ink,-11,-3,-12,-10,-8,-16,-3,-19,5,-19,10,-16,13,-10,14,-8,12,-6,11,-2,6,1,-4,0);
     p(shade,-10,-3,-11,-10,-7,-16,-2,-18,5,-18,10,-15,12,-9,6,-3,-1,-1);
@@ -107,8 +170,30 @@ function knight(frame=0){
   });
 }
 
-function weaponArt(id){
-  return sprite('weapon'+id,100,({poly:p,box:b,oval:o})=>{
+function weaponArt(id,tier=1){
+  const rank=Math.min(tier,4);
+  return sprite('weapon'+id+'-'+rank,100,({poly:p,box:b,oval:o})=>{
+    const accent=[mint,lilac,flame,gold][id];
+    if(rank>=2){
+      for(const sign of [-1,1]){
+        const fin=(color,...points)=>p(color,...points.map((v,i)=>i%2?sign*v:v));
+        if(id===3){
+          fin(accent,3,19,9,26,-12,36,-6,28);
+          if(rank>=3)fin(ice,5,11,14,18,3,24,8,17);
+          if(rank>=4)fin(flame,18,3,28,10,11,5,6,1);
+        }else if(id===2){
+          for(const dir of [-1,1]){
+            o(gold,dir*13,sign*13,rank+1);
+            o(rank>=3?lilac:ice,dir*13,sign*13,rank-1);
+          }
+          if(rank>=4){o(cream,sign*20,0,3);o(cream,0,sign*20,3)}
+        }else{
+          fin(accent,8,2,15,6,36,rank>=3?10:5,19,4);
+          if(rank>=3)fin(ice,12,6,22,8,38,11,26,7);
+          if(rank>=4)fin(gold,7,4,3,17,17,8,9,10);
+        }
+      }
+    }
     if(id===3){
       for(const s of [-1,1]){
         const half=(color,...xy)=>p(color,...xy.map((v,i)=>i%2?v*s:v));
