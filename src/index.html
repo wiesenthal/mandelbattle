@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#090726">
+<title>Mandelbattle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="menu">
+<canvas id="game" aria-label="Mandelbattle arena"></canvas>
+<main id="menu">
+  <div id="record"><canvas data-icon="cup"></canvas><div>Best depth<strong id="best">0 m</strong></div></div>
+  <section id="startMenu">
+    <h1 aria-label="Mandelbattle"></h1>
+    <div class="picker">
+      <button id="prev" aria-label="Previous weapon"><svg viewBox="0 0 16 16"><path d="M11 2H8v2H6v2H4v4h2v2h2v2h3v-3H9V9H7V7h2V5h2z"/></svg></button>
+      <button id="loadout" aria-label="Change weapon"><canvas id="chosen"></canvas><span id="weaponName"></span></button>
+      <button id="next" aria-label="Next weapon"><svg viewBox="0 0 16 16"><path d="M5 2h3v2h2v2h2v4h-2v2H8v2H5v-3h2V9h2V7H7V5H5z"/></svg></button>
+    </div>
+    <button id="start" class="primary"><svg viewBox="0 0 16 16"><path d="M3 1h2v1h2v2h3v2h3v1h2v2h-2v1h-3v2H7v2H5v1H3z"/></svg>Start run<kbd>Enter</kbd></button>
+  </section>
+  <div id="guide">
+    <span><kbd>WASD</kbd> Move</span><span><kbd>Hold click</kbd> Fire</span><span class="chargeGuide"><kbd>J</kbd> Charge</span><span><kbd>Space</kbd> Dash / Parry</span><span><kbd>Z</kbd> Dive faster</span><span><kbd>Q</kbd> Switch</span>
+  </div>
+</main>
+<nav id="tools">
+  <button id="help" title="How to play" aria-label="How to play"><svg viewBox="0 0 20 20"><path d="M5 2h10v2h2v6h-3v2h-3v2H8v-4h3V8h3V5H6v3H3V4h2zM8 16h3v3H8z"/></svg></button>
+  <button id="sound" title="Sound (M)" aria-label="Mute"><svg viewBox="0 0 20 20"><path d="M1 7h3V5h2V3h3v14H6v-2H4v-2H1z"/><path class="audible" d="M11 6h2v2h1v4h-1v2h-2zm3-3h2v2h2v2h1v6h-1v2h-2v2h-2v-3h2V6h-2z"/><path class="muted" d="M11 6h2v2h3V6h2v3h-2v2h2v3h-2v-2h-3v2h-2v-3h2V9h-2z"/></svg></button>
+  <button id="full" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 20 20"><path d="M2 2h7v3H5v4H2zm9 0h7v7h-3V5h-4zM2 11h3v4h4v3H2zm13 0h3v7h-7v-3h4z"/></svg></button>
+  <button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M3 3h5v14H3zm9 0h5v14h-5z"/></svg></button>
+</nav>
+<div id="moves">
+  <button id="swap" aria-label="Switch weapon"><canvas></canvas><span id="weaponLabel"></span><kbd>Q</kbd></button>
+  <button id="dash" aria-label="Dash"><canvas data-icon="dash"></canvas><span>Dash</span><kbd>Space</kbd></button>
+  <button id="nova" aria-label="Nova"><canvas data-icon="nova"></canvas><span>Nova</span><kbd>E</kbd></button>
+  <button id="heal" aria-label="Use potion"><canvas data-icon="potion"></canvas><span id="stock">Heal ×1</span><kbd>R</kbd></button>
+  <button id="boost" aria-label="Hold to dive faster"><canvas data-icon="dive"></canvas><span>Dive</span><kbd>Z</kbd></button>
+</div>
+<div id="overlay" hidden>
+  <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+    <div id="overline"></div><h2 id="heading"></h2>
+    <div id="content"></div><div id="actions"></div>
+  </section>
+</div>
+<script id="coast" src="coast.js"></script>
+<script src="art.js"></script>
+<script src="field.js"></script>
+<script src="tentacles.js"></script>
+<script src="realms.js"></script>
+<script src="battle.js"></script>
+<script src="audio.js"></script>
+<script src="view.js"></script>
+<script src="play.js"></script>
+</body></html>
