@@ -5,7 +5,7 @@ const storage={
   put(key,v){try{localStorage.setItem('Mandelbattle.'+key,v)}catch{}}
 };
 let best=storage.get('depth'), selection=clamp(storage.get('weapon')|0,0,arms.length-1);
-let battle=null, mode='menu', stick=null, pointer=null, manual=null, tap=false;
+let battle=null, pullback=null, mode='menu', stick=null, pointer=null, manual=null, tap=false;
 let lastFrame=0,menuTime=0,previousTier=0,blockedUntil=0,runBest=0;
 const keys=new Set(),touch=matchMedia('(pointer:coarse)').matches;
 let boostFinger=null,chargeFinger=null;
@@ -68,6 +68,7 @@ function resetInput(){
 }
 function state(value){
   mode=value;document.body.dataset.state=mode;
+  if(mode!=='results')pullback=null;
   $('overlay').hidden=mode==='play'||mode==='menu';
   resetInput();
   document.activeElement?.blur();
@@ -173,10 +174,11 @@ function resume(){
 function finishRun(){
   const b=battle;
   saveBest();
-  panel('results',best>runBest?'New best depth':b.theme.name,
-    b.state==='lost'?'You fell at '+bestDepth(b):'Run ended');
+  panel('results',best>runBest?'New best depth':b.theme.name,b.state==='lost'?'You fell':'Run ended');
+  pullback=new Pullback(b);
   $('content').innerHTML='<div class="score">'+
-    [[bestDepth(b),'Depth'],[b.kills,'Slain'],[b.bosses,'Bosses']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+'</div><p>Level '+b.level+'  •  '+b.parries+' parries  •  '+b.breaks+' wall crashes</p>';
+    [[bestDepth(b),'Depth'],[b.kills,'Slain'],[b.bosses,'Bosses']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')+
+    '</div><p>Level '+b.level+'  •  '+b.parries+(b.parries===1?' parry':' parries')+'  •  '+b.breaks+(b.breaks===1?' wall crash':' wall crashes')+'</p>';
   const weapon=weaponInfo(b.weapon,b.tier);
   line(b.weapon,'<b>'+b.arm.role+' · '+weapon.name+' T'+b.tier+'</b>');
   action('Retry '+b.arm.role,start,true);action('Change class',menu);
@@ -289,7 +291,9 @@ window.addEventListener('keydown',e=>{
   }else if(mode==='help'&&(ok||k==='Escape'))menu();
   else if(mode==='paused'&&(ok||k==='Escape'||k==='KeyP'))resume();
   else if(mode==='results'){
-    if(ok)start();else if(k==='Escape')menu();
+    // A last-second dash can land just after a fatal hit.
+    if(k==='Enter'||k==='Space'&&(battle.state!=='lost'||pullback.progress===1))start();
+    else if(k==='Escape')menu();
   }else if(mode==='draft'&&number>=0&&number<3)choose(number);
   else if(mode==='play'){
     keys.add(k);
@@ -360,7 +364,8 @@ function frame(now){
       if(battle.state==='draft')levelUp();
       else if(battle.state!=='play')finishRun();
     }
-    battleScene(battle,stick);
+    if(pullback)pullback.draw(elapsed);
+    else battleScene(battle,stick);
   }
   requestAnimationFrame(frame);
 }

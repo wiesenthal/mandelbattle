@@ -687,6 +687,63 @@ function drawAbility(b){
   }
   ctx.restore();
 }
+// Reverse the camera only. The saved run and its collision map stay at depth.
+class Pullback{
+  constructor(b){
+    this.zoom=b.zoom;
+    this.deep=this.chart=b.reef.chart;
+    this.dx=(b.camera.x-b.reef.origin.x)/b.short;
+    this.dy=(b.camera.y-b.reef.origin.y)/b.short;
+    this.sprite=hero(0,b.weapon);
+    this.flip=b.player.face<0;
+    this.time=b.time;
+    this.duration=Math.min(4,1.1+.23*b.zoom);
+    this.progress=reduced?1:0;
+    this.end=this.offset(field.base,0);
+  }
+  // Express the last position relative to a coarser chart. Subtract on
+  // the integer grid first so even very deep coordinates stay local.
+  offset(chart,z){
+    const gap=this.deep.z-chart.z,skip=Math.max(0,gap-52);
+    const pitch=2**(z-this.deep.z+skip)/13,scale=2**(z-this.zoom);
+    const project=(a,b)=>Number((a-(b<<BigInt(gap)))>>BigInt(skip))*pitch;
+    return {x:project(this.deep.u,chart.u)+this.dx*scale,
+      y:project(this.deep.v,chart.v)+this.dy*scale};
+  }
+  draw(dt){
+    this.progress=Math.min(1,this.progress+dt/this.duration);
+    const t=this.progress,s=t*t*(3-2*t);
+    if(!reduced)this.time+=dt;
+    // Fit both the set and the marker in the space beside or above the score.
+    const panel=$('panel'),side=panel.offsetLeft>=W/2;
+    const w=side?panel.offsetLeft:W,h=side?H:panel.offsetTop;
+    const left=Math.min((-2-Coast.x)/Coast.span,this.end.x);
+    const right=Math.max((.5-Coast.x)/Coast.span,this.end.x);
+    const top=Math.min((Coast.y-1.13)/Coast.span,this.end.y);
+    const bottom=Math.max((Coast.y+1.13)/Coast.span,this.end.y);
+    const fit=Math.min(.94*U,.82*w/(right-left),.78*h/(bottom-top));
+    const pan=Math.min(1,t*Math.max(1,this.duration/1.45)),move=pan*pan*(3-2*pan);
+    const px=W/2+move*(w-W)/2+s*(this.end.x-(left+right)/2)*fit;
+    const py=H/2+move*(h-H)/2+s*(this.end.y-(top+bottom)/2)*fit;
+    const z=this.zoom*(1-s)+Math.log2(fit/U)*s;
+    const level=z<20?0:Math.min(this.deep.z,Math.floor(z/4)*4);
+    if(level!==this.chart.z){
+      const shift=BigInt(this.deep.z-level);
+      this.chart=level?localChart(level,this.deep.u>>shift,this.deep.v>>shift,Coast.budget(2*level-1)):field.base;
+    }
+    const pos=this.offset(this.chart,z),ox=px-pos.x*U,oy=py-pos.y*U;
+    ctx.fillStyle='#08051b';ctx.fillRect(0,0,W,H);
+    field.draw(ctx,z,ox,oy,U,false,this.chart,true);
+    shadeEdges(.87);
+    diveStars(this.time,z,ox,oy,this.chart,themeAt(Math.max(0,z*100)));
+    const collapse=Math.max(0,1-t*this.duration/.38);
+    const r=clamp(U/65,9,15)+10*(1-s)+18*collapse;
+    glow(px,py,r*3,gold,.45);
+    ring(px,py,r,ink,4);ring(px,py,r,gold,2);
+    glint(px,py,r*.68,gold);
+    if(collapse)stamp(this.sprite,px,py,1.46*gScale*collapse,0,this.flip);
+  }
+}
 function battleScene(b,stick){
   const t=b.time, camera=b.camera;
   const shake=reduced?0:b.shake*gScale;

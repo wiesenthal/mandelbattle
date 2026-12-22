@@ -8,7 +8,9 @@ Battle along the edge of the Mandelbrot set. Every 100 m doubles the zoom around
 
 ## One continuous dive
 
-Version 1.7 starts with the whole set in view. The dive accelerates from 15 to 29 m/s over the first 800 m. Hold **Z** or **Dive** for 3× speed. Scroll up for a short boost. Charge a weapon or activate a class ability for 4× speed. You keep every meter of depth. Combining actions caps the boost at 4×.
+You start with the whole set in view. The dive accelerates from 15 to 29 m/s over the first 800 m. Hold **Z** or **Dive** for 3× speed. Scroll up for a short boost. Charge a weapon or activate a class ability for 4× speed. You keep every meter of depth. Combining actions caps the boost at 4×.
+
+When you die or choose **End run**, the camera zooms back out to the entire Mandelbrot set. A gold star marks where you finished. Your score stays at the depth you reached. You can retry or change class during the zoom. With reduced motion enabled, the full set appears immediately.
 
 Charging slows enemies while the fractal opens up around you. Each contour keeps the palette of the depth where its detail comes into focus. Follow an older branch to find finer details in the colors of Glass Reef, Sunken Gold, Orchid Rift and Jade Sea. The music follows the dive and the palettes cycle back to Ember Coast.
 
@@ -87,7 +89,7 @@ python3 -m http.server 8000 --directory dist
 
 Vercel builds the same static site from the main branch using `vercel.json`. Only the generated `dist` directory is served. The game stores your best depth, last class and sound settings on your device when storage is available.
 
-For an offline copy, run `python3 build.py` and open `../output/Mandelbattle/Mandelbattle.html`. On macOS with Xcode command line tools, run `mac/build.sh` to package `Mandelbattle 1.7.app` in the same folder. It uses WebKit, requires macOS 14 or later and is signed locally. The app icon is included. To redraw it from the sprites, run `node mac/icon.cjs` after building the offline copy and installing Playwright.
+For an offline copy, run `python3 build.py` and open `../output/Mandelbattle/Mandelbattle.html`. On macOS with Xcode command line tools, run `mac/build.sh` to package `Mandelbattle 1.8.app` in the same folder. It uses WebKit, requires macOS 14 or later and is signed locally. The app icon is included. To redraw it from the sprites, run `node mac/icon.cjs` after building the offline copy and installing Playwright.
 
 ## Verify
 
@@ -105,6 +107,7 @@ python3 build.py
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium webkit
 node tests/zoom.cjs
+node tests/results.cjs
 node tests/tentacles.cjs
 node tests/impact.cjs
 node tests/controls.cjs

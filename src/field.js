@@ -60,7 +60,7 @@ class Field {
     c.getContext('2d',{alpha:false}).putImageData(new ImageData(pixels,size),0,0);
     return c;
   }
-  job(tile,divisor=1){
+  job(tile,divisor=tile.quick?2:1){
     const span=Coast.span*2**(tile.chart.z-tile.level/2),pitch=span*this.tileSize/this.unit;
     const size=this.tileSize/divisor+2;
     return {x:(tile.i+.5)*pitch,y:-(tile.j+.5)*pitch,
@@ -102,7 +102,7 @@ class Field {
   }
   // Project the reference parameter to (x,y), including the exact pan.
   // Extra pixels at each side allow bilinear filtering across tile seams.
-  draw(ctx,z,ox,oy,unit,menu,chart=this.base){
+  draw(ctx,z,ox,oy,unit,menu,chart=this.base,reverse=false){
     const level=Math.floor(2*z),frac=2*z-level;
     const keep=new Set(),jobs=[];
     const layer=(k,alpha,pad,priority,pass='all')=>{
@@ -123,12 +123,14 @@ class Field {
       const midX=(this.width/2-x)/size,midY=(this.height/2-y)/size;
       for(let j=Math.floor((-y-pad)/size);j*size+y<this.height+pad;j++){
         for(let i=Math.floor((-x-pad)/size);i*size+x<this.width+pad;i++){
-          const key=Number(menu)+'|'+k+'|'+i+'|'+j;
+          const key=Number(menu)+'|'+frame.chart.z+'|'+k+'|'+i+'|'+j;
           keep.add(key);
           let tile=this.tiles.get(key);
           if(pass==='previous'&&!tile?.sharp)continue;
-          if(!tile){
-            tile={key,i,j,level:k,chart:frame.chart,palette:frame.palette};
+          if(!tile||tile.quick&&!reverse){
+            // The pullback crosses several layers per second. Spend fewer
+            // samples on those fleeting layers and fully resolve the map.
+            tile={key,i,j,level:k,chart:frame.chart,palette:frame.palette,quick:reverse&&k>0};
             this.tiles.set(key,tile);
           }
           const left=x+i*size,top=y+j*size;
@@ -143,7 +145,7 @@ class Field {
             // A small synchronous preview prevents a hole on a sudden dash.
             // During a blend, keep the previous resolution until ready.
             if(alpha<1)continue;
-            const job=this.job(tile,7),pixels=new Uint8ClampedArray(job.w*job.h*4);
+            const job=this.job(tile,reverse?4:7),pixels=new Uint8ClampedArray(job.w*job.h*4);
             Coast.paint.call(job,job,pixels);
             tile.image=this.image(pixels);
           }
@@ -158,11 +160,12 @@ class Field {
     if(menu)layer(level,1,0,0);
     else{
       layer(level,1,unit*.23,0,'preview');
-      layer(level-1,1,0,0,'previous');
+      layer(level+(reverse?1:-1),1,0,0,'previous');
       layer(level,1,0,0,'detail');
     }
     const t=clamp((frac-.12)/.88,0,1);
-    layer(level+1,t*t*(3-2*t),menu?0:unit*.12,frac>.54?2:7);
+    if(!reverse||level<0)layer(level+1,t*t*(3-2*t),menu?0:unit*.12,frac>.54?2:7);
+    if(reverse)layer(level-1,0,0,3);
     if(menu&&frac<.38)layer(level-1,0,0,22);
     for(const k of this.frames.keys())if(Math.abs(k-level)>1)this.frames.delete(k);
     for(const key of this.tiles.keys())if(!keep.has(key))this.tiles.delete(key);

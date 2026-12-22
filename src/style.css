@@ -133,6 +133,30 @@ body[data-state="draft"] #panel{width:min(920px,95%)}
 .card:hover,.card:focus{background:#403074;box-shadow:inset 0 0 0 3px var(--mint)}
 .helpLine{display:flex;gap:14px;text-align:left;align-items:center;margin:15px 0}
 .helpLine canvas{width:46px}
+body[data-state=results] #overlay{
+  background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;
+  place-items:center end;padding:16px 5vw;
+}
+body[data-state=results] #panel{
+  width:min(470px,44vw);padding-inline:clamp(18px,3vw,40px);
+  animation:scoreIn .42s ease-out .25s backwards;
+}
+@keyframes scoreIn{from{visibility:hidden;opacity:0;transform:translateY(12px)}}
+body[data-state=results] .helpLine{justify-content:center;margin:12px auto 0}
+@media(max-aspect-ratio:1/1),(max-width:660px) and (min-height:490px){
+  body[data-state=results] #overlay{place-items:end center;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  body[data-state=results] #panel{width:min(470px,100%);max-height:59dvh}
+}
+@media(max-width:900px),(max-height:580px){
+  body[data-state=results] #panel{padding:18px 16px}
+  body[data-state=results] #heading{margin:4px 0 12px;font-size:28px}
+  body[data-state=results] #content{font-size:13px}
+  body[data-state=results] .score b{font-size:18px}
+  body[data-state=results] .helpLine{gap:8px;margin:4px auto 0}
+  body[data-state=results] .helpLine canvas{width:34px}
+  body[data-state=results] #actions{margin-top:12px;gap:8px}
+  body[data-state=results] #actions button{font-size:16px;padding:10px 6px 13px}
+}
 @media(max-width:750px),(pointer:coarse),(max-height:550px){
   #moves kbd{display:none}
   #moves{right:max(12px,env(safe-area-inset-right));left:auto;bottom:max(16px,env(safe-area-inset-bottom));transform:none;gap:9px}

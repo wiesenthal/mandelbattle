@@ -65,8 +65,9 @@ fs.mkdirSync(out,{recursive:true});
         log('continued '+JSON.stringify(v));await shot('region');break;
       }
       if(v.mode==='results'){
-        await page.waitForTimeout(650);log('finished '+JSON.stringify(v));
-        await page.waitForTimeout(360);await shot('result');await page.waitForTimeout(1000);
+        log('finished '+JSON.stringify(v));
+        await page.waitForFunction(()=>pullback?.progress===1&&field.ready);
+        await shot('result');await page.waitForTimeout(1400);
         throw new Error('Pilot died at '+Math.floor(v.z)+' m before the requested boss count');
       }
       if(v.mode==='draft'){
@@ -163,7 +164,9 @@ fs.mkdirSync(out,{recursive:true});
     assert.ok(final.wave>=goal*3+1);
     await page.waitForTimeout(360);await shot('pause');
     await page.getByRole('button',{name:'End run'}).click();
-    await page.waitForTimeout(360);await shot('result');
+    await page.waitForFunction(()=>pullback?.progress===1&&field.ready);
+    await shot('result');
+    if(process.env.RECORD)await page.waitForTimeout(1400);
     assert.equal(await page.evaluate(()=>best),final.meters);
     await page.keyboard.press('Enter');
     await page.waitForFunction(()=>mode==='play'&&battle.kills===0&&battle.bosses===0&&battle.gear.every(v=>v===0));
